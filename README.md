@@ -111,8 +111,9 @@ All six solvers also work with a software floating-point scalar such as
 Boost.Multiprecision's `cpp_bin_float_quad`: include `<BoostMultiprecisionSupport>` in place of
 the Boost headers, in every translation unit that uses one. Tolerances and defaults derive from
 the scalar's own epsilon. The support header makes the refinement residuals accumulate in a
-`cpp_bin_float` of twice the mantissa, about 5x faster than the double-T emulation used
-otherwise (which also stays exact). Expect roughly 60x the double run time for quad.
+`cpp_bin_float` of twice the mantissa, typically about 4x faster (2–5x) than the double-T
+emulation used otherwise (which also stays exact). Expect quad to take roughly 50x the double
+run time, though it ranges from 6x to over 200x with the solver and the matrix.
 `test/test_multiprecision.cpp` checks every solver against dense references in the same scalar.
 RobustLU's acceptance tolerances (`setBackwardErrorTolerance` and friends, default 1e-6) are
 absolute, calibrated on double; tighten them for a wider type if a rung should meet that type's
@@ -121,9 +122,11 @@ accuracy rather than double's.
 The same goes for [mpfix](https://github.com/rhiestan/mpfix)'s fixed-size IEEE types
 (`binary128`, `binary256`, `binary512`, C++20; **mpfix 0.1.0 or later**, tag `v0.1.0`):
 include `<MpfixSupport>` in place of
-`mpfix/eigen.h`. Its residuals accumulate in an `mpfix::Float` of twice the precision, 7.5x
-faster than the emulation for `binary128` (2.8x for `binary512`). `binary128` runs about 5x
-faster than `cpp_bin_float_quad` under clang. `test/test_mpfix.cpp` runs the same checks, and
+`mpfix/eigen.h`. Its residuals accumulate in an `mpfix::Float` of twice the precision, about
+4–6x faster than the emulation for `binary128` (1–2.5x for `binary512`). Under clang, the
+solvers run typically 4–5x faster in `binary128` than in `cpp_bin_float_quad`: from 1.1x to 8x
+over every solver on four matrices (two 100×100 grid problems, `bwm2000`, `nasa1824`; mpfix
+0.1.0, Boost 1.92, Ryzen 9 5950X). `test/test_mpfix.cpp` runs the same checks, and
 `test/test_mpfix_corpus.cpp` solves a few corpus matrices with every solver in all three types.
 Both are built with `-DDLU_WITH_MPFIX=ON` (mpfix expected at `../mpfix`, or set `DLU_MPFIX_DIR`;
 without a checkout there, `find_package(mpfix)`), and CI runs them against mpfix v0.1.0.
@@ -153,6 +156,34 @@ solver.analyzePattern(A);
 solver.factorize(A);               // ... later, same pattern, new values:
 solver.factorize(A2);
 ```
+
+## Installing
+
+The solvers need Eigen 3.4.0 or later. They are developed against an Eigen 5.0.1 development
+snapshot (commit `94152044e`, which CI pins), and CI also builds and tests them against 3.4.0.
+The performance figures in this README were measured with the snapshot. mpfix 0.1.0's Eigen
+support needs Eigen 5.
+
+Putting `src/` on the include path is enough. To use the library through CMake, install it:
+
+```sh
+cmake -S . -B build -DDLU_BUILD_TESTS=OFF
+cmake --install build --prefix <prefix>
+```
+
+and, in the consuming project (with `<prefix>` and an installed Eigen on `CMAKE_PREFIX_PATH`):
+
+```cmake
+find_package(DirectLUSolvers 1.0 CONFIG REQUIRED)
+target_link_libraries(app PRIVATE DirectLUSolvers::DirectLUSolvers)
+```
+
+The target brings C++17, Eigen (`Eigen3::Eigen`) and the threading library; the headers go to
+`<prefix>/include/DirectLUSolvers`, so `#include <LeftRightLU>` reads the same as from `src/`.
+The opt-in headers' dependencies (METIS, TBB, OpenMP, Boost, mpfix) stay the consumer's to
+link. `add_subdirectory` and `FetchContent` work too, with Eigen found as for a build of this
+repository (`DLU_EIGEN_DIR`, else `find_package(Eigen3)`).
+`test/install_consumer` is a minimal consuming project; CI builds it against a fresh install.
 
 ## Files
 

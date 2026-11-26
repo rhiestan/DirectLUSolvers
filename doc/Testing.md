@@ -18,7 +18,9 @@ ctest --test-dir build --output-on-failure
 data, a few seconds — while the remainder reads the benchmark matrices and takes
 substantially longer. That split is what makes CI possible: **Eigen and
 `testdata/` live outside this repository**, so `.github/workflows/ci.yml` runs
-the `quick` label on every push (gcc, clang, MSVC) and a scheduled job runs a
+the `quick` label on every push (gcc, clang, MSVC, each against the pinned
+Eigen and against Eigen 3.4.0), then installs the library and builds
+`test/install_consumer` against the installed copy. A scheduled job runs a
 real-matrix sweep over the checked-in SuiteSparse corpus. A third job runs the
 `multiprecision` label on every push, on the same three compilers:
 `test_mpfix` and `test_mpfix_corpus` against mpfix v0.1.0 (`MPFIX_REF` in the

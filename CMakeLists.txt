@@ -1,9 +1,10 @@
 # DirectLUSolvers -- header-only sparse direct LU solvers for Eigen.
 #
 # The solvers themselves need no build: they are headers under src/. This file
-# exists to build and register the test suites with CTest, so that adding a test
-# costs one add_dlu_test() line instead of a hand-maintained compiler invocation
-# in a comment.
+# installs them as a CMake package (find_package(DirectLUSolvers)), and builds
+# and registers the test suites with CTest, so that adding a test costs one
+# add_dlu_test() line instead of a hand-maintained compiler invocation in a
+# comment.
 #
 # Configure + build + test (from this directory):
 #   cmake -S . -B build -G Ninja
@@ -55,6 +56,9 @@ add_library(DirectLUSolvers::DirectLUSolvers ALIAS DirectLUSolvers)
 target_include_directories(DirectLUSolvers
                            INTERFACE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>)
 target_compile_features(DirectLUSolvers INTERFACE cxx_std_17)
+# StdThreadExecutor uses <thread>.
+find_package(Threads REQUIRED)
+target_link_libraries(DirectLUSolvers INTERFACE Threads::Threads)
 
 # ---------------------------------------------------------------------------
 #  Eigen
@@ -70,11 +74,21 @@ set(DLU_EIGEN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../eigen"
 # the Eigen that ships beside them. An in-tree Eigen therefore wins; the
 # system-installed one is only a fallback.
 if(EXISTS "${DLU_EIGEN_DIR}/Eigen/Core")
-  target_include_directories(DirectLUSolvers INTERFACE "${DLU_EIGEN_DIR}")
+  # The source tree's path is for this build only; an installed package links
+  # the consumer's own Eigen3::Eigen.
   get_filename_component(DLU_EIGEN_ABS "${DLU_EIGEN_DIR}" ABSOLUTE)
+  target_include_directories(DirectLUSolvers
+                             INTERFACE $<BUILD_INTERFACE:${DLU_EIGEN_ABS}>)
+  target_link_libraries(DirectLUSolvers INTERFACE $<INSTALL_INTERFACE:Eigen3::Eigen>)
   message(STATUS "Eigen: ${DLU_EIGEN_ABS}")
 else()
-  find_package(Eigen3 3.3 QUIET NO_MODULE)
+  # No version in the request: Eigen 5's package rejects a request for 3.x.
+  find_package(Eigen3 QUIET NO_MODULE)
+  if(Eigen3_VERSION AND Eigen3_VERSION VERSION_LESS 3.4)
+    message(FATAL_ERROR
+            "Eigen ${Eigen3_VERSION} found, but 3.4.0 or later is required. "
+            "Set -DDLU_EIGEN_DIR=<path containing Eigen/Core>.")
+  endif()
   if(TARGET Eigen3::Eigen)
     target_link_libraries(DirectLUSolvers INTERFACE Eigen3::Eigen)
     get_target_property(DLU_EIGEN_FOUND_INC Eigen3::Eigen INTERFACE_INCLUDE_DIRECTORIES)
@@ -90,15 +104,53 @@ else()
 endif()
 
 # ---------------------------------------------------------------------------
-#  Tests
+#  Install
 # ---------------------------------------------------------------------------
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-  set(DLU_BUILD_TESTS_DEFAULT ON)
+  set(DLU_TOP_LEVEL ON)
 else()
-  set(DLU_BUILD_TESTS_DEFAULT OFF)  # do not impose tests on a parent project
+  set(DLU_TOP_LEVEL OFF)
 endif()
-option(DLU_BUILD_TESTS "Build the DirectLUSolvers test suites" ${DLU_BUILD_TESTS_DEFAULT})
+
+option(DLU_INSTALL "Generate the install rules" ${DLU_TOP_LEVEL})
+if(DLU_INSTALL)
+  include(GNUInstallDirs)
+  include(CMakePackageConfigHelpers)
+  # The headers get a directory of their own, which the exported target puts on
+  # the include path: `#include <LeftRightLU>` reads the same installed as from
+  # src/.
+  set(DLU_INSTALL_INCLUDEDIR "${CMAKE_INSTALL_INCLUDEDIR}/DirectLUSolvers")
+  set(DLU_INSTALL_CONFIGDIR "${CMAKE_INSTALL_DATADIR}/cmake/DirectLUSolvers")
+  target_include_directories(DirectLUSolvers
+                             INTERFACE $<INSTALL_INTERFACE:${DLU_INSTALL_INCLUDEDIR}>)
+
+  install(DIRECTORY src/ DESTINATION "${DLU_INSTALL_INCLUDEDIR}")
+  install(TARGETS DirectLUSolvers EXPORT DirectLUSolversTargets)
+  install(EXPORT DirectLUSolversTargets NAMESPACE DirectLUSolvers::
+          DESTINATION "${DLU_INSTALL_CONFIGDIR}")
+  configure_package_config_file(
+    cmake/DirectLUSolversConfig.cmake.in
+    "${PROJECT_BINARY_DIR}/DirectLUSolversConfig.cmake"
+    INSTALL_DESTINATION "${DLU_INSTALL_CONFIGDIR}")
+  # ARCH_INDEPENDENT: headers only, so a package installed by a 64-bit build
+  # serves a 32-bit consumer too.
+  write_basic_package_version_file(
+    "${PROJECT_BINARY_DIR}/DirectLUSolversConfigVersion.cmake"
+    COMPATIBILITY SameMajorVersion ARCH_INDEPENDENT)
+  install(FILES "${PROJECT_BINARY_DIR}/DirectLUSolversConfig.cmake"
+                "${PROJECT_BINARY_DIR}/DirectLUSolversConfigVersion.cmake"
+          DESTINATION "${DLU_INSTALL_CONFIGDIR}")
+  install(FILES LICENSE THIRD-PARTY-NOTICES.md
+          DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/DirectLUSolvers")
+endif()
+
+# ---------------------------------------------------------------------------
+#  Tests
+# ---------------------------------------------------------------------------
+
+# Off in a parent project: do not impose tests on it.
+option(DLU_BUILD_TESTS "Build the DirectLUSolvers test suites" ${DLU_TOP_LEVEL})
 
 if(NOT DLU_BUILD_TESTS)
   return()
@@ -118,8 +170,6 @@ if(NOT EXISTS "${DLU_TESTDATA_DIR}")
                   "matrix-driven tests will be registered but will fail to load. "
                   "Set -DDLU_TESTDATA_DIR=<path> to fix.")
 endif()
-
-find_package(Threads REQUIRED)
 
 # dlu_test_runtime_path(<test> <native dir>)
 #
