@@ -26,6 +26,9 @@
 #include <Eigen/SparseCore>
 #include <Eigen/SparseLU>
 #include <Eigen/SparseQR>
+#if !EIGEN_VERSION_AT_LEAST(3, 4, 90)
+#include <unsupported/Eigen/IterativeSolvers>  // GMRES
+#endif
 
 #include <algorithm>
 #include <complex>

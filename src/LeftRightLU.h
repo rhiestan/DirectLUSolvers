@@ -176,6 +176,11 @@ class LeftRightLUTransposeView
   using APIBase::_solve_impl;
 
   LeftRightLUTransposeView() = default;
+  // Spelled out because Eigen 3.4's SparseSolverBase is noncopyable, and
+  // transpose() / adjoint() return the view by value.
+  LeftRightLUTransposeView(const LeftRightLUTransposeView& other) : APIBase(), m_solver(other.m_solver) {
+    this->m_isInitialized = other.m_isInitialized;
+  }
 
   void setSolver(SolverType* solver) { m_solver = solver; }
   void setIsInitialized(bool isInitialized) { this->m_isInitialized = isInitialized; }
@@ -3105,10 +3110,12 @@ void LeftRightLU<MatrixType, OrderingType, Executor>::applyInverseUTransposed(De
       DenseMatrix tmp = head;
       for (StorageIndex k = 0; k < w; ++k) head.row(k) = tmp.row(cpiv[k]);
     }
+    // The plain transpose is taken of the block, not of its triangularView():
+    // Eigen 3.4 rejects the latter on a read-only block.
     if (Conjugate)
       diagBlock(s).template triangularView<Upper>().adjoint().solveInPlace(head);
     else
-      diagBlock(s).template triangularView<Upper>().transpose().solveInPlace(head);
+      diagBlock(s).transpose().template triangularView<Lower>().solveInPlace(head);
     const ConstContiguousPanel U = upperPanel(s);
     for (StorageIndex b2 = 0; b2 < sn.rowBlockCount; ++b2) {
       const RowBlock& block = m_rowBlocks[sn.firstRowBlock + b2];
@@ -3147,7 +3154,7 @@ void LeftRightLU<MatrixType, OrderingType, Executor>::applyInverseLTransposed(De
     if (Conjugate)
       diagBlock(s).template triangularView<UnitLower>().adjoint().solveInPlace(head);
     else
-      diagBlock(s).template triangularView<UnitLower>().transpose().solveInPlace(head);
+      diagBlock(s).transpose().template triangularView<UnitUpper>().solveInPlace(head);
     // inverse row permutation: newhead[piv[k]] = head[k].
     const std::vector<StorageIndex>& piv = m_rowPivot[s];
     if (!piv.empty()) {

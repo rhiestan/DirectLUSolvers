@@ -87,6 +87,11 @@ class SupernodalLUTransposeView
   using APIBase::_solve_impl;
 
   SupernodalLUTransposeView() = default;
+  // Spelled out because Eigen 3.4's SparseSolverBase is noncopyable, and
+  // transpose() / adjoint() return the view by value.
+  SupernodalLUTransposeView(const SupernodalLUTransposeView& other) : APIBase(), m_solver(other.m_solver) {
+    this->m_isInitialized = other.m_isInitialized;
+  }
 
   void setSolver(SolverType* solver) { m_solver = solver; }
   void setIsInitialized(bool isInitialized) { this->m_isInitialized = isInitialized; }
@@ -2069,10 +2074,12 @@ void SupernodalLU<MatrixType, OrderingType, Executor>::applyInverseUTransposed(D
     const Supernode& sn = m_supernodes[s];
     const StorageIndex w = sn.width();
     auto head = y.middleRows(sn.firstColumn, w);
+    // The plain transpose is taken of the block, not of its triangularView():
+    // Eigen 3.4 rejects the latter on a read-only block.
     if (Conjugate)
       diagBlock(s).template triangularView<Upper>().adjoint().solveInPlace(head);
     else
-      diagBlock(s).template triangularView<Upper>().transpose().solveInPlace(head);
+      diagBlock(s).transpose().template triangularView<Lower>().solveInPlace(head);
     const ConstContiguousPanel U = upperPanel(s);
     for (StorageIndex b2 = 0; b2 < sn.rowBlockCount; ++b2) {
       const RowBlock& block = m_rowBlocks[sn.firstRowBlock + b2];
@@ -2111,7 +2118,7 @@ void SupernodalLU<MatrixType, OrderingType, Executor>::applyInverseLTransposed(D
     if (Conjugate)
       diagBlock(s).template triangularView<UnitLower>().adjoint().solveInPlace(head);
     else
-      diagBlock(s).template triangularView<UnitLower>().transpose().solveInPlace(head);
+      diagBlock(s).transpose().template triangularView<UnitUpper>().solveInPlace(head);
     // transpose of applyInverseL applies the INVERSE in-block pivot permutation
     // here: head := P_s^{-1} head (newhead[piv[k]] = head[k]).
     const std::vector<StorageIndex>& piv = m_diagPivot[s];

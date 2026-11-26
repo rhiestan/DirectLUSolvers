@@ -32,6 +32,7 @@
 #include <vector>
 
 #include "testing/Check.h"
+#include "testing/ThinSvd.h"
 
 namespace mp_checks {
 
@@ -39,6 +40,7 @@ using Eigen::Index;
 using lu_testing::check;
 using lu_testing::checkTrue;
 using lu_testing::note;
+using lu_testing::thinSvd;
 
 template <typename T>
 using Dense = Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>;
@@ -119,7 +121,7 @@ double optimality(const SpMat<T>& A, const Vec<T>& x, const Vec<T>& b) {
 
 template <typename T>
 Vec<T> pinvSolve(const Dense<T>& A, const Vec<T>& b, const T& relTol) {
-  Eigen::JacobiSVD<Dense<T>, Eigen::ComputeThinU | Eigen::ComputeThinV> svd(A);
+  auto svd = thinSvd(A);
   svd.setThreshold(relTol);
   return svd.solve(b);
 }

@@ -300,7 +300,7 @@ void residualExtended(const MatrixT& A, const RhsT& b, const SolT& x, DestT& r) 
     // Column-major traversal, so A is walked exactly as a plain product walks it.
     for (Index k = 0; k < A.outerSize(); ++k) {
       const Scalar xk = x(k, c);
-      if (numext::is_exactly_zero(xk)) continue;
+      if (xk == Scalar(0)) continue;
       for (typename MatrixT::InnerIterator it(A, k); it; ++it) {
         const std::size_t i = std::size_t(it.row());
         detail::accumulateProduct<Scalar>(re[i], im[i], it.value(), xk);

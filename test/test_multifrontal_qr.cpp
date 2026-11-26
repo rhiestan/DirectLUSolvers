@@ -15,6 +15,7 @@
 
 #include "testing/Check.h"
 #include "testing/TestMatrices.h"
+#include "testing/ThinSvd.h"
 
 using lu_testing::check;
 using lu_testing::checkTrue;
@@ -69,7 +70,7 @@ Index numericalRank(const Dense<Scalar>& A, double relTol) {
 
 template <typename Scalar>
 Vec<Scalar> pinvSolve(const Dense<Scalar>& A, const Vec<Scalar>& b, double relTol) {
-  Eigen::JacobiSVD<Dense<Scalar>, Eigen::ComputeThinU | Eigen::ComputeThinV> svd(A);
+  auto svd = lu_testing::thinSvd(A);
   svd.setThreshold(relTol);
   return svd.solve(b);
 }
@@ -993,7 +994,7 @@ void testMinimumNormAccuracy() {
     A.makeCompressed();
     Eigen::VectorXd b(2);
     b << 1, 2;
-    Eigen::JacobiSVD<Eigen::MatrixXd, Eigen::ComputeThinU | Eigen::ComputeThinV> svd(Ad);
+    auto svd = lu_testing::thinSvd(Ad);
     const Eigen::VectorXd ref = svd.solve(b);
     Eigen::MultifrontalQR<Eigen::SparseMatrix<double>> qr;
     qr.setEngine(g_engine);
@@ -1012,7 +1013,7 @@ void testMinimumNormAccuracy() {
     const auto B = randomSparse<double>(30, 50, 0.1, seed);
     const Eigen::MatrixXd Bd(B);
     const Eigen::VectorXd bb = B * Eigen::VectorXd::LinSpaced(50, 1.0, 2.0);
-    Eigen::JacobiSVD<Eigen::MatrixXd, Eigen::ComputeThinU | Eigen::ComputeThinV> svd(Bd);
+    auto svd = lu_testing::thinSvd(Bd);
     worstKappaA = std::max(worstKappaA, svd.singularValues()[0] / svd.singularValues()[29]);
     Eigen::MultifrontalQR<Eigen::SparseMatrix<double>> qr;
     qr.setEngine(g_engine);

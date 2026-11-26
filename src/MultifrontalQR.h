@@ -2051,7 +2051,11 @@ void MultifrontalQR<MatrixType, Executor>::finishRotated(FrontFactor& ff, const 
   ff.rotated = true;
   RealVector sv;
   if (RD.rows() > 0 && npiv > 0) {
+#if EIGEN_VERSION_AT_LEAST(3, 4, 90)
     BDCSVD<DenseMatrix, ComputeFullU | ComputeFullV> svd(RD);
+#else
+    BDCSVD<DenseMatrix> svd(RD, ComputeFullU | ComputeFullV);
+#endif
     ff.rotU = svd.matrixU();
     ff.rotV = svd.matrixV();
     sv = svd.singularValues();
@@ -2545,7 +2549,11 @@ void MultifrontalQR<MatrixType, Executor>::verifyRank(bool& needsRepair, std::ve
       R11.col(j) = u;
       e[j] = Scalar(0);
     }
+#if EIGEN_VERSION_AT_LEAST(3, 4, 90)
     JacobiSVD<DenseMatrix, ComputeFullV> svd(R11);
+#else
+    JacobiSVD<DenseMatrix> svd(R11, ComputeFullV);
+#endif
     const RealVector s = svd.singularValues();  // descending
     const Index keep = (std::min)(r, Index(8));
     m_sigma = s.tail(keep).reverse();
@@ -2586,7 +2594,11 @@ void MultifrontalQR<MatrixType, Executor>::verifyRank(bool& needsRepair, std::ve
         upperMultiply(z, u);
         Y.col(j) = u;
       }
+#if EIGEN_VERSION_AT_LEAST(3, 4, 90)
       JacobiSVD<DenseMatrix, ComputeThinV> svd(Y);
+#else
+      JacobiSVD<DenseMatrix> svd(Y, ComputeThinV);
+#endif
       RealVector sv = svd.singularValues().reverse();
       rotated.noalias() = X * svd.matrixV().rowwise().reverse();
       X.swap(rotated);
