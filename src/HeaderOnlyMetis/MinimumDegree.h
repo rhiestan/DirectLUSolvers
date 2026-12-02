@@ -1,3 +1,10 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 1995-2013, Regents of the University of Minnesota
+// Modified: translated from METIS's mmd.c (C) into C++ templates for DirectLUSolvers.
+// mmd.c was itself developed from the SPARSPAK subroutine by Eleanor Chu, Alan
+// George, Joseph Liu and Esmond Ng, with the C transformation by Chunguang Sun.
+// See THIRD-PARTY-NOTICES.md and LICENSES/.
+//
 // Faithful, bit-identical port of METIS's multiple minimum degree ordering
 // (libmetis/mmd.c: genmmd/mmdelm/mmdint/mmdnum/mmdupd), used as the base case
 // for small subgraphs at the bottom of the nested-dissection recursion

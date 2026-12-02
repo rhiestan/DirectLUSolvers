@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 1995-2013, Regents of the University of Minnesota
+// Modified: translated from METIS (C) into C++ templates for DirectLUSolvers.
+// See THIRD-PARTY-NOTICES.md and LICENSES/.
+//
 // Faithful port of libmetis/compress.c's CompressGraph: merges vertices with
 // identical adjacency structure, used because ctrl->compress defaults to 1
 // for METIS_NodeND (options.c) -- this runs on the default Eigen call path.

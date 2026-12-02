@@ -1,5 +1,10 @@
 // Drop-in, dependency-free replacement for Eigen::MetisOrdering.
 //
+// LICENSE: this file is MPL-2.0, but HeaderOnlyMetis/, which it includes, is
+// translated from METIS and GKlib and keeps their licenses: Apache-2.0,
+// BSD-3-Clause and, for the sort routine, LGPL-2.1-or-later. See
+// THIRD-PARTY-NOTICES.md.
+//
 // Eigen::MetisOrdering (Eigen/src/MetisSupport/MetisSupport.h) calls exactly
 // one METIS entry point -- METIS_NodeND -- and therefore forces every consumer
 // to link the METIS library and its GKlib dependency.

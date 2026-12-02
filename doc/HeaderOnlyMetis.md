@@ -8,6 +8,10 @@ header-only, templated reimplementation of METIS's `METIS_NodeND` — the one en
 `Eigen::MetisOrdering` actually calls — and it produces **bit-identical** permutations to the C
 library across this project's entire test corpus.
 
+**License.** The code under `src/HeaderOnlyMetis/` is translated from METIS and GKlib and
+keeps their licenses, not this project's MPL-2.0: Apache-2.0, BSD-3-Clause and, for the sort
+routine, **LGPL-2.1-or-later**. See [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).
+
 ```cpp
 #include <HeaderOnlyMetis.h>
 

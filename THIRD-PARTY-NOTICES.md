@@ -11,8 +11,45 @@ draws throughout is between:
 - **Code derivation** — where source was translated or copied. That *is* a
   licensing matter.
 
-**No third-party source code is incorporated in this project.** Everything under
-`src/` is original code written for it.
+**`src/HeaderOnlyMetis/` contains translated third-party code**, under its
+authors' licenses, one of them the LGPL; see
+[Translated code](#translated-code-srcheaderonlymetis). The rest of `src/` is
+original code written for this project, under MPL-2.0.
+
+---
+
+## Translated code: `src/HeaderOnlyMetis/`
+
+These headers are a translation of parts of
+[METIS](https://github.com/KarypisLab/METIS) and
+[GKlib](https://github.com/KarypisLab/GKlib) from C into C++ templates, so that
+`Eigen::HeaderOnlyMetisOrdering` produces METIS's ordering with nothing to link.
+Each translated file names its license and copyright holders at the top.
+
+| File | Translated from | License |
+|---|---|---|
+| `Coarsen.h`, `Compress.h`, `Ctrl.h`, `Graph.h`, `InitialSeparator.h`, `NestedDissection.h`, `NestedDissectionParallel.h`, `SeparatorRefinement.h` | METIS (`libmetis/`); the parallel driver restructures the translated serial one | Apache-2.0 |
+| `MinimumDegree.h` | METIS `mmd.c`, developed from SPARSPAK (Chu, George, Liu, Ng; C transformation by Chunguang Sun) | Apache-2.0 |
+| `PQueue.h` | GKlib `gk_mkpqueue.h` | Apache-2.0 |
+| `Random.h` | GKlib `random.c`: the MT19937-64 generator of Matsumoto and Nishimura, and GKlib's wrappers | BSD-3-Clause and Apache-2.0 |
+| `Sorting.h`, `gkQsort()` | GKlib `gk_mksort.h`, adopted from the GNU C Library (Douglas C. Schmidt) | **LGPL-2.1-or-later** |
+| `Sorting.h`, the rest | METIS `bucketsort.c`, GKlib wrappers | Apache-2.0 |
+
+`Executor.h`, `Workspace.h` and `src/HeaderOnlyMetis.h` are original code
+(MPL-2.0).
+
+- METIS: Copyright 1995-2013, Regents of the University of Minnesota
+- GKlib: Copyright 1995-2018, Regents of the University of Minnesota
+- MT19937-64: Copyright (C) 2004, Makoto Matsumoto and Takuji Nishimura
+- GNU C Library: Copyright (C) 1991, 1992, 1996, 1997, 1999 Free Software Foundation, Inc.
+
+The license texts are in `LICENSES/`: `Apache-2.0.txt`, `BSD-3-Clause-MT.txt`
+and `LGPL-2.1.txt`.
+
+**Who this affects.** Only `src/HeaderOnlyMetis.h` includes these files, and no
+other header of this project includes it. A program that does not include it
+contains none of this code. A program that does compiles all of it in, the
+LGPL sort among it, and takes on those licenses' conditions.
 
 ---
 

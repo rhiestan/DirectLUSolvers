@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 1995-2018, Regents of the University of Minnesota
+// Modified: translated from GKlib (C) into C++ templates for DirectLUSolvers.
+// See THIRD-PARTY-NOTICES.md and LICENSES/.
+//
 // Faithful port of GKlib's GK_MKPQUEUE (GKlib/include/gk_mkpqueue.h), a
 // binary heap with an O(1) node->index locator, specialized to the
 // KEY_LT=key_gt instantiation METIS actually uses everywhere (rpq_t/ipq_t,

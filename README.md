@@ -284,10 +284,13 @@ workflow, and the benchmark drivers.
 Mozilla Public License 2.0 (`LICENSE`), matching the surrounding Eigen code these solvers
 integrate with.
 
+The exception is `src/HeaderOnlyMetis/`, which is translated from METIS and GKlib and keeps
+their licenses (Apache-2.0, BSD-3-Clause and, for its sort routine, **LGPL-2.1-or-later**).
+Only `HeaderOnlyMetis.h` includes it.
+
 `THIRD-PARTY-NOTICES.md` records the external work these solvers build on, and
 distinguishes **algorithmic lineage** (published algorithms reimplemented from
 their descriptions — PaStiX's supernodal design, PARDISO's scheduler, Duff &
-Koster's MC64) from **code derivation**. No third-party source is incorporated:
-everything under `src/` is original code. Note in particular that PaStiX is
-CeCILL v2, a copyleft license incompatible with MPL-2.0 redistribution, which is
-why its design is reimplemented rather than translated.
+Koster's MC64) from **code derivation**, which is `src/HeaderOnlyMetis/` only. Note in particular that PaStiX is
+CeCILL v2, a copyleft license incompatible with MPL-2.0 redistribution, which is why its
+design is reimplemented rather than translated.

@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 1995-2013, Regents of the University of Minnesota
+// Modified: translated from METIS (C) into C++ templates for DirectLUSolvers.
+// See THIRD-PARTY-NOTICES.md and LICENSES/.
+//
 // Faithful port of libmetis/ometis.c: the top-level nested-dissection driver
 // that ties every other module together into the actual METIS_NodeND
 // equivalent -- MlevelNestedDissection, MlevelNodeBisectionMultiple/L2/L1,

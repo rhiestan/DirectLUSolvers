@@ -143,6 +143,8 @@ if(DLU_INSTALL)
           DESTINATION "${DLU_INSTALL_CONFIGDIR}")
   install(FILES LICENSE THIRD-PARTY-NOTICES.md
           DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/DirectLUSolvers")
+  install(DIRECTORY LICENSES
+          DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/DirectLUSolvers")
 endif()
 
 # ---------------------------------------------------------------------------

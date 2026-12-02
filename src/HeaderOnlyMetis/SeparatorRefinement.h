@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 1995-2013, Regents of the University of Minnesota
+// Modified: translated from METIS (C) into C++ templates for DirectLUSolvers.
+// See THIRD-PARTY-NOTICES.md and LICENSES/.
+//
 // Faithful port of the node-separator refinement + uncoarsening driver:
 // libmetis/srefine.c (Refine2WayNode, Allocate2WayNodePartitionMemory,
 // Compute2WayNodePartitionParams, Project2WayNodePartition) and

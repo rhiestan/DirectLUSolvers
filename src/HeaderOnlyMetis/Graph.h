@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 1995-2013, Regents of the University of Minnesota
+// Modified: translated from METIS (C) into C++ templates for DirectLUSolvers.
+// See THIRD-PARTY-NOTICES.md and LICENSES/.
+//
 // Minimal graph_t equivalent (libmetis/struct.h) for the header-only METIS
 // port. Deliberately pared down to what the in-scope nested-dissection path
 // (compress -> coarsen -> initial separator -> separator refinement -> node

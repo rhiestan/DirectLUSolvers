@@ -1,3 +1,11 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later AND Apache-2.0
+// Copyright (C) 1991, 1992, 1996, 1997, 1999 Free Software Foundation, Inc.
+// Copyright 1995-2013, Regents of the University of Minnesota
+// Modified: translated from GKlib and METIS (C) into C++ templates for DirectLUSolvers.
+// gkQsort() is LGPL-2.1-or-later: it comes from GKlib's gk_mksort.h, adopted from
+// the GNU C Library (written by Douglas C. Schmidt). The rest is Apache-2.0.
+// See THIRD-PARTY-NOTICES.md and LICENSES/.
+//
 // Faithful port of libmetis/bucketsort.c's BucketSortKeysInc: a plain counting
 // sort, used three times in coarsen.c to sort vertices by degree before
 // matching. Deterministic, no RNG involved.

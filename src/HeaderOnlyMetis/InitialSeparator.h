@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 1995-2013, Regents of the University of Minnesota
+// Modified: translated from METIS (C) into C++ templates for DirectLUSolvers.
+// See THIRD-PARTY-NOTICES.md and LICENSES/.
+//
 // Faithful port of the coarsest-graph initial bisection + conversion to a
 // node separator: libmetis/initpart.c (RandomBisection, GrowBisection,
 // InitSeparator), libmetis/separator.c (ConstructSeparator),

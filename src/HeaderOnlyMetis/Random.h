@@ -1,3 +1,9 @@
+// SPDX-License-Identifier: Apache-2.0 AND BSD-3-Clause
+// Copyright 1995-2018, Regents of the University of Minnesota
+// Copyright (C) 2004, Makoto Matsumoto and Takuji Nishimura (MT19937-64)
+// Modified: translated from GKlib (C) into C++ templates for DirectLUSolvers.
+// See THIRD-PARTY-NOTICES.md and LICENSES/.
+//
 // Faithful, bit-identical port of GKlib's MT19937-64 random-number generator
 // (GKlib/src/random.c, the USE_GKRAND path) and the idx_t-typed wrappers
 // METIS itself uses (GK_MKRANDOM(i, idx_t, idx_t), instantiated in
