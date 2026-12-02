@@ -31,6 +31,7 @@
 #include "HeaderOnlyMetis/Random.h"
 #include "HeaderOnlyMetis/SeparatorRefinement.h"
 #include "HeaderOnlyMetis/Sorting.h"
+#include "testing/MetisSortHook.h"
 #endif
 
 using lu_testing::checkTrue;
@@ -345,73 +346,6 @@ void checkSortingModule() {
       const std::string name =
           "bucketSortKeysInc: n=" + std::to_string(n) + " max=" + std::to_string(max);
       checkBucketSortKeysInc(name, n, max, keys, tperm);
-    }
-  }
-}
-
-// gklib_rename.h prefixes these too (confirmed via grep, same as the Random
-// and MMD families above). ikv_t itself isn't in the public metis.h, but
-// header_only_metis::IndexKeyValue<idx_t> has the identical (key, val) POD
-// layout (GK_MKKEYVALUE_T in GKlib/include/gk_struct.h), so it's ABI-safe to
-// use directly for this call.
-extern "C" {
-void libmetis__ikvsorti(std::size_t n, header_only_metis::IndexKeyValue<idx_t>* base);
-void libmetis__isorti(std::size_t n, idx_t* base);
-void libmetis__isortd(std::size_t n, idx_t* base);
-}
-
-// gkQsort is NOT stable, so the real point of this test is duplicate keys --
-// a passing "produces a sorted array" check alone would not catch a
-// tie-break divergence from the reference's exact quicksort partitioning.
-void checkQsortModule() {
-  std::mt19937 rng(11);
-  const idx_t sizes[] = {0, 1, 2, 5, 7, 8, 9, 16, 50, 500, 2000};
-  // Small key ranges force heavy duplication; the widest range still repeats
-  // at n=2000 since it's drawn from only 0..999.
-  const idx_t keyRanges[] = {1, 2, 4, 1000};
-
-  for (idx_t n : sizes) {
-    for (idx_t range : keyRanges) {
-      std::uniform_int_distribution<int> keyDist(0, static_cast<int>(range - 1));
-
-      std::vector<header_only_metis::IndexKeyValue<idx_t>> ref(static_cast<std::size_t>(n));
-      for (auto& kv : ref) {
-        kv.key = static_cast<idx_t>(keyDist(rng));
-        kv.val = static_cast<idx_t>(&kv - ref.data());
-      }
-      std::vector<header_only_metis::IndexKeyValue<idx_t>> port = ref;
-
-      libmetis__ikvsorti(static_cast<std::size_t>(n), ref.data());
-      header_only_metis::ikvSortInc<idx_t>(static_cast<std::size_t>(n), port.data());
-
-      bool match = true;
-      for (std::size_t i = 0; i < ref.size(); ++i)
-        if (ref[i].key != port[i].key || ref[i].val != port[i].val) match = false;
-
-      const std::string name =
-          "ikvSortInc: n=" + std::to_string(n) + " keyRange=" + std::to_string(range);
-      checkTrue(match, name);
-    }
-  }
-
-  // Plain idx_t sortInc/sortDec, same duplicate-key emphasis.
-  for (idx_t n : sizes) {
-    for (idx_t range : keyRanges) {
-      std::uniform_int_distribution<int> keyDist(0, static_cast<int>(range - 1));
-
-      std::vector<idx_t> refInc(static_cast<std::size_t>(n)), refDec(static_cast<std::size_t>(n));
-      for (idx_t& k : refInc) k = static_cast<idx_t>(keyDist(rng));
-      refDec = refInc;
-      std::vector<idx_t> portInc = refInc, portDec = refDec;
-
-      libmetis__isorti(static_cast<std::size_t>(n), refInc.data());
-      header_only_metis::sortInc<idx_t>(static_cast<std::size_t>(n), portInc.data());
-      libmetis__isortd(static_cast<std::size_t>(n), refDec.data());
-      header_only_metis::sortDec<idx_t>(static_cast<std::size_t>(n), portDec.data());
-
-      const std::string base = "n=" + std::to_string(n) + " keyRange=" + std::to_string(range);
-      checkTrue(refInc == portInc, "sortInc: " + base);
-      checkTrue(refDec == portDec, "sortDec: " + base);
     }
   }
 }
@@ -1077,10 +1011,11 @@ void checkInitialSeparatorModule() {
 int main() {
   std::setvbuf(stdout, nullptr, _IONBF, 0);
 #ifdef HAVE_METIS
+  // Compare the modules with METIS's order among equal sort keys.
+  const lu_testing::ScopedMetisSort metisSort;
   checkRandomModule();
   checkMmdModule();
   checkSortingModule();
-  checkQsortModule();
   checkCompressModule();
   checkCoarsenModule();
   checkCoarsenGraphDriverModule();

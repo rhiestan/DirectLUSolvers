@@ -1,9 +1,8 @@
 // Drop-in, dependency-free replacement for Eigen::MetisOrdering.
 //
 // LICENSE: this file is MPL-2.0, but HeaderOnlyMetis/, which it includes, is
-// translated from METIS and GKlib and keeps their licenses: Apache-2.0,
-// BSD-3-Clause and, for the sort routine, LGPL-2.1-or-later. See
-// THIRD-PARTY-NOTICES.md.
+// translated from METIS and GKlib and keeps their licenses: Apache-2.0 and
+// BSD-3-Clause. See THIRD-PARTY-NOTICES.md.
 //
 // Eigen::MetisOrdering (Eigen/src/MetisSupport/MetisSupport.h) calls exactly
 // one METIS entry point -- METIS_NodeND -- and therefore forces every consumer
@@ -11,8 +10,9 @@
 // Eigen::HeaderOnlyMetisOrdering below mirrors that class's public contract
 // exactly but calls header_only_metis::nodeND(), a templated reimplementation
 // of the same algorithm living under HeaderOnlyMetis/. No link-time
-// dependency, and the ordering is bit-identical to the C library's (see
-// HeaderOnlyMetis/NestedDissection.h and test/test_header_only_metis.cpp).
+// dependency, and the ordering has the C library's quality, though not its exact
+// permutation: equal sort keys are ordered differently (see
+// HeaderOnlyMetis/Sorting.h and test/test_header_only_metis.cpp).
 //
 // Usage -- anywhere MetisOrdering is accepted as the OrderingType_ parameter:
 //

@@ -1,12 +1,18 @@
 // Oracle test harness for the header-only METIS nested-dissection port.
 //
-// This is Phase 3 of the port's plan: the full-corpus bit-identical gate.
-// checkGraph() below calls both the reference METIS_NodeND(options=NULL) and
-// the port's nodeND() on the SAME xadj/adjncy and asserts perm/iperm are
-// byte-for-byte identical -- the actual point of this whole project. It also
-// keeps Phase 1's reference-only checks (determinism across repeated calls,
-// permutation validity), since those still catch a broken/nondeterministic
-// reference independent of the port.
+// checkGraph() below runs the reference METIS_NodeND(options=NULL) and the
+// port's nodeND() on the SAME xadj/adjncy and checks two things:
+//
+//   * with METIS's sort installed in the port (testing/MetisSortHook.h),
+//     perm/iperm are element-wise identical to the reference. This is the gate
+//     on the translation: everything but the order among equal sort keys.
+//   * with the port's own sort, which is what ships, the result is a
+//     reproducible pair of mutually inverse permutations whose fill is close to
+//     the reference's.
+//
+// It also checks the reference itself (determinism across repeated calls,
+// permutation validity), since a broken or nondeterministic reference would
+// make the comparison meaningless.
 //
 // Build + run via CTest (from the DirectLUSolvers directory), requires METIS:
 //   cmake -S . -B build -G Ninja -DDLU_WITH_METIS=ON && cmake --build build
@@ -14,6 +20,7 @@
 
 #include <Eigen/SparseCore>
 
+#include <algorithm>
 #include <cstdio>
 #include <stdexcept>
 #include <string>
@@ -29,6 +36,7 @@
 #include <metis.h>
 
 #include "HeaderOnlyMetis/NestedDissection.h"
+#include "testing/MetisSortHook.h"
 #endif
 
 using Eigen::SparseMatrix;
@@ -40,11 +48,37 @@ namespace {
 
 #ifdef HAVE_METIS
 
-// Runs METIS_NodeND(options=NULL, vwgt=NULL) on (xadj, adjncy) and checks:
-//   1. it succeeds and returns a valid permutation of [0, nvtxs);
-//   2. it is bit-for-bit deterministic across repeated calls;
-//   3. the header-only port's nodeND() produces byte-identical perm/iperm on
-//      the same input -- the actual bit-identical gate this suite exists for.
+// Entries below the diagonal of the Cholesky factor of the permuted graph, from
+// the elimination tree: row i of L holds the vertices on the tree paths from
+// the neighbours of i up to i.
+long long choleskyFill(const std::vector<idx_t>& xadj, const std::vector<idx_t>& adjncy,
+                       const std::vector<idx_t>& perm, const std::vector<idx_t>& iperm) {
+  const std::size_t n = perm.size();
+  std::vector<idx_t> parent(n, -1), mark(n, -1);
+  long long nnz = 0;
+  for (std::size_t i = 0; i < n; ++i) {
+    const std::size_t v = static_cast<std::size_t>(perm[i]);
+    const idx_t row = static_cast<idx_t>(i);
+    mark[i] = row;
+    for (idx_t p = xadj[v]; p < xadj[v + 1]; ++p) {
+      idx_t j = iperm[static_cast<std::size_t>(adjncy[static_cast<std::size_t>(p)])];
+      if (j >= row) continue;
+      while (mark[static_cast<std::size_t>(j)] != row) {
+        mark[static_cast<std::size_t>(j)] = row;
+        ++nnz;
+        if (parent[static_cast<std::size_t>(j)] == -1) parent[static_cast<std::size_t>(j)] = row;
+        j = parent[static_cast<std::size_t>(j)];
+      }
+    }
+  }
+  return nnz;
+}
+
+double worstFillRatio = 0.0;
+double bestFillRatio = 1e300;
+
+// Runs METIS_NodeND(options=NULL, vwgt=NULL) and the port on (xadj, adjncy);
+// see the top of this file for what is checked.
 void checkGraph(const std::string& name, std::vector<idx_t>& xadj, std::vector<idx_t>& adjncy) {
   idx_t nvtxs = static_cast<idx_t>(xadj.size()) - 1;
   if (nvtxs <= 0) {
@@ -78,13 +112,36 @@ void checkGraph(const std::string& name, std::vector<idx_t>& xadj, std::vector<i
   checkTrue(perm1 == perm2, name + ": perm deterministic across repeated calls");
   checkTrue(iperm1 == iperm2, name + ": iperm deterministic across repeated calls");
 
-  // The actual point of this whole project: does the header-only port match
-  // the reference bit-for-bit on the same input?
   std::vector<idx_t> permPort(static_cast<std::size_t>(nvtxs)), ipermPort(static_cast<std::size_t>(nvtxs));
+  {
+    const lu_testing::ScopedMetisSort metisSort;
+    header_only_metis::nodeND<idx_t, real_t>(nvtxs, xadj.data(), adjncy.data(), nullptr, permPort.data(),
+                                             ipermPort.data());
+  }
+  checkTrue(permPort == perm1, name + ": port perm identical to reference (METIS's sort)");
+  checkTrue(ipermPort == iperm1, name + ": port iperm identical to reference (METIS's sort)");
+
+  // The shipped path.
   header_only_metis::nodeND<idx_t, real_t>(nvtxs, xadj.data(), adjncy.data(), nullptr, permPort.data(),
                                            ipermPort.data());
-  checkTrue(permPort == perm1, name + ": port perm bit-identical to reference");
-  checkTrue(ipermPort == iperm1, name + ": port iperm bit-identical to reference");
+  if (!checkTrue(isPermutation(permPort) && isPermutation(ipermPort), name + ": port returns permutations")) return;
+  bool inverse = true;
+  for (idx_t i = 0; i < nvtxs; ++i)
+    inverse = inverse && permPort[static_cast<std::size_t>(ipermPort[static_cast<std::size_t>(i)])] == i;
+  checkTrue(inverse, name + ": port perm and iperm are inverses");
+  std::vector<idx_t> permAgain(static_cast<std::size_t>(nvtxs)), ipermAgain(static_cast<std::size_t>(nvtxs));
+  header_only_metis::nodeND<idx_t, real_t>(nvtxs, xadj.data(), adjncy.data(), nullptr, permAgain.data(),
+                                           ipermAgain.data());
+  checkTrue(permAgain == permPort && ipermAgain == ipermPort, name + ": port reproducible");
+
+  // Diagonal included, so that graphs without fill have a defined ratio.
+  const long long refFill = choleskyFill(xadj, adjncy, perm1, iperm1) + nvtxs;
+  const long long portFill = choleskyFill(xadj, adjncy, permPort, ipermPort) + nvtxs;
+  const double ratio = static_cast<double>(portFill) / static_cast<double>(refFill);
+  worstFillRatio = std::max(worstFillRatio, ratio);
+  bestFillRatio = std::min(bestFillRatio, ratio);
+  if (!checkTrue(ratio <= 1.15, name + ": fill within 15% of the reference"))
+    note("  fill " + std::to_string(portFill) + " against " + std::to_string(refFill));
 }
 
 void checkMatrix(const std::string& name, const SparseMatrix<double>& A) {
@@ -160,8 +217,7 @@ void checkHandBuiltGraphs() {
   // One dense hub in a large graph. CompressGraph keys every vertex by the sum
   // of its neighbour indices, and the hub's sum passes 2^31: the reference's
   // idx_t wraps, and the port must wrap to the same bits (it accumulates in
-  // the unsigned type for exactly this case) or the sort that picks each
-  // merged group's representative orders differently.
+  // the unsigned type for exactly this case) or its sort orders differently.
   {
     const idx_t n = 70000;
     std::vector<std::vector<idx_t>> adj(static_cast<std::size_t>(n));
@@ -270,6 +326,8 @@ int main() {
   checkSyntheticGrids();
   checkBenchmarkCorpus();
   checkSuiteSparseCorpus();
+  note("fill of the shipped ordering relative to METIS: " + std::to_string(bestFillRatio) + " to " +
+       std::to_string(worstFillRatio));
 #else
   note("built without DLU_WITH_METIS -- nothing to check, pass by default");
 #endif

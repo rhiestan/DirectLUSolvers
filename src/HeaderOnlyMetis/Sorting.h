@@ -1,10 +1,9 @@
-// SPDX-License-Identifier: LGPL-2.1-or-later AND Apache-2.0
-// Copyright (C) 1991, 1992, 1996, 1997, 1999 Free Software Foundation, Inc.
+// SPDX-License-Identifier: Apache-2.0
 // Copyright 1995-2013, Regents of the University of Minnesota
-// Modified: translated from GKlib and METIS (C) into C++ templates for DirectLUSolvers.
-// gkQsort() is LGPL-2.1-or-later: it comes from GKlib's gk_mksort.h, adopted from
-// the GNU C Library (written by Douglas C. Schmidt). The rest is Apache-2.0.
+// Modified: translated from METIS (C) into C++ templates for DirectLUSolvers.
 // See THIRD-PARTY-NOTICES.md and LICENSES/.
+//
+// The two sorts the nested-dissection path needs.
 //
 // Faithful port of libmetis/bucketsort.c's BucketSortKeysInc: a plain counting
 // sort, used three times in coarsen.c to sort vertices by degree before
@@ -18,165 +17,48 @@
 #ifndef DIRECTLUSOLVERS_HEADER_ONLY_METIS_SORTING_H
 #define DIRECTLUSOLVERS_HEADER_ONLY_METIS_SORTING_H
 
+#include <algorithm>
 #include <cstddef>
-#include <utility>
 #include <vector>
 
 namespace header_only_metis {
 
-// Faithful port of GKlib's GK_MKQSORT (GKlib/include/gk_mksort.h) -- the
-// classic Schmidt/glibc hybrid quicksort+insertion-sort (median-of-three
-// pivot, explicit stack instead of recursion, switches to insertion sort
-// below an 8-element threshold). GKlib uses this for EVERY *sort* routine
-// (ikvsorti, isorti, ...), and it is NOT a stable sort. Several METIS call
-// sites sort by a key that is not always unique (e.g. CompressGraph's
-// adjacency-sum key), so matching the reference bit-for-bit on ties requires
-// this exact algorithm, not just "any correct sort" like std::sort/
-// std::stable_sort -- a different tie-break order changes which vertex ends
-// up "representative" of a merged group, which is a real output difference.
-//
-// `lt(a, b)` takes pointers, matching GK_MKQSORT's GKQSORT_LT(a,b) macro
-// exactly (it compares *a and *b through the pointers, never by value).
-template <typename T, typename Compare>
-void gkQsort(T* base, std::size_t nelt, Compare lt) {
-  constexpr std::ptrdiff_t kMaxThresh = 8;
-  const std::size_t elems = nelt;
-  T hold;
-
-  if (elems < 1) return;
-
-  if (elems > static_cast<std::size_t>(kMaxThresh)) {
-    T* lo = base;
-    T* hi = lo + elems - 1;
-    struct StackEntry {
-      T* hi;
-      T* lo;
-    };
-    constexpr std::size_t kStackSize = 8 * sizeof(std::size_t);
-    StackEntry stack[kStackSize];
-    StackEntry* top = stack + 1;
-
-    while (stack < top) {
-      T* left_ptr;
-      T* right_ptr;
-
-      T* mid = lo + ((hi - lo) >> 1);
-
-      if (lt(mid, lo)) std::swap(*mid, *lo);
-      if (lt(hi, mid)) {
-        std::swap(*mid, *hi);
-        if (lt(mid, lo)) std::swap(*mid, *lo);
-      }
-      // else: GK_MKQSORT's "goto _jump_over" -- falls straight through to here.
-
-      left_ptr = lo + 1;
-      right_ptr = hi - 1;
-
-      do {
-        while (lt(left_ptr, mid)) ++left_ptr;
-        while (lt(mid, right_ptr)) --right_ptr;
-
-        if (left_ptr < right_ptr) {
-          std::swap(*left_ptr, *right_ptr);
-          if (mid == left_ptr)
-            mid = right_ptr;
-          else if (mid == right_ptr)
-            mid = left_ptr;
-          ++left_ptr;
-          --right_ptr;
-        } else if (left_ptr == right_ptr) {
-          ++left_ptr;
-          --right_ptr;
-          break;
-        }
-      } while (left_ptr <= right_ptr);
-
-      if (right_ptr - lo <= kMaxThresh) {
-        if (hi - left_ptr <= kMaxThresh) {
-          --top;
-          lo = top->lo;
-          hi = top->hi;  // POP
-        } else {
-          lo = left_ptr;
-        }
-      } else if (hi - left_ptr <= kMaxThresh) {
-        hi = right_ptr;
-      } else if (right_ptr - lo > hi - left_ptr) {
-        top->lo = lo;
-        top->hi = right_ptr;
-        ++top;  // PUSH
-        lo = left_ptr;
-      } else {
-        top->lo = left_ptr;
-        top->hi = hi;
-        ++top;  // PUSH
-        hi = right_ptr;
-      }
-    }
-  }
-
-  // Insertion sort over the (now mostly-sorted, every partition <=8 elements)
-  // array. base points to the first element, end_ptr to the LAST element
-  // (inclusive), matching the reference exactly.
-  {
-    T* const end_ptr = base + elems - 1;
-    T* tmp_ptr = base;
-    T* run_ptr;
-    T* thresh = base + kMaxThresh;
-    if (thresh > end_ptr) thresh = end_ptr;
-
-    // Find the smallest element in the first threshold and place it at the
-    // array's beginning -- speeds up (and simplifies) the scan below.
-    for (run_ptr = tmp_ptr + 1; run_ptr <= thresh; ++run_ptr)
-      if (lt(run_ptr, tmp_ptr)) tmp_ptr = run_ptr;
-
-    if (tmp_ptr != base) std::swap(*tmp_ptr, *base);
-
-    run_ptr = base + 1;
-    while (++run_ptr <= end_ptr) {
-      tmp_ptr = run_ptr - 1;
-      while (lt(run_ptr, tmp_ptr)) --tmp_ptr;
-
-      ++tmp_ptr;
-      if (tmp_ptr != run_ptr) {
-        T* trav = run_ptr + 1;
-        while (--trav >= run_ptr) {
-          hold = *trav;
-          T* hiP;
-          T* loP;
-          for (hiP = loP = trav; --loP >= tmp_ptr; hiP = loP) *hiP = *loP;
-          *hiP = hold;
-        }
-      }
-    }
-  }
-}
-
-// Matches GKlib's ikv_t: a (key, val) pair, sorted by key.
+// A (key, val) pair, sorted by key; the layout of GKlib's ikv_t.
 template <typename IndexT>
 struct IndexKeyValue {
   IndexT key;
   IndexT val;
 };
 
-// Matches gklib.c's ikvsorti (GK_MKQSORT with ikey_lt: (a)->key < (b)->key).
+#ifdef HEADER_ONLY_METIS_SORT_HOOK
+// Test instrumentation. METIS sorts with an unstable quicksort of its own, so
+// its order among equal keys differs from the one used here. A parity test that
+// links METIS installs METIS's sort in this pointer, which removes that one
+// difference and leaves everything else comparable element by element.
+template <typename IndexT>
+struct IkvSortHook {
+  typedef void (*Function)(std::size_t, IndexKeyValue<IndexT>*);
+  static Function& get() {
+    static Function function = nullptr;
+    return function;
+  }
+};
+#endif
+
+// Sorts by increasing key. Pairs with equal keys keep their input order, so the
+// result, and with it the ordering, is the same with every standard library.
+// (METIS's ikvsorti orders equal keys differently.)
 template <typename IndexT>
 void ikvSortInc(std::size_t n, IndexKeyValue<IndexT>* base) {
-  gkQsort(base, n, [](const IndexKeyValue<IndexT>* a, const IndexKeyValue<IndexT>* b) {
-    return a->key < b->key;
+#ifdef HEADER_ONLY_METIS_SORT_HOOK
+  if (IkvSortHook<IndexT>::get() != nullptr) {
+    IkvSortHook<IndexT>::get()(n, base);
+    return;
+  }
+#endif
+  std::stable_sort(base, base + n, [](const IndexKeyValue<IndexT>& a, const IndexKeyValue<IndexT>& b) {
+    return a.key < b.key;
   });
-}
-
-// Matches gklib.c's isorti (GK_MKQSORT with i_lt: (*a) < (*b)).
-template <typename IndexT>
-void sortInc(std::size_t n, IndexT* base) {
-  gkQsort(base, n, [](const IndexT* a, const IndexT* b) { return *a < *b; });
-}
-
-// Matches gklib.c's isortd (GK_MKQSORT with i_gt: (*a) > (*b)).
-template <typename IndexT>
-void sortDec(std::size_t n, IndexT* base) {
-  gkQsort(base, n, [](const IndexT* a, const IndexT* b) { return *a > *b; });
 }
 
 // This function uses simple counting sort to return a permutation array

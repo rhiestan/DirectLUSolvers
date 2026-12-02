@@ -500,7 +500,7 @@ add_dlu_test(test_header_only_metis_ordering SOURCE test/test_header_only_metis_
 # oracle is its own serial run, not the C library.
 add_dlu_test(test_header_only_metis_parallel SOURCE test/test_header_only_metis_parallel.cpp
              LABELS "quick;correctness;parallel")
-# Bit-identical parity with the reference depends on float arithmetic (the
+# Element-wise parity with the reference depends on float arithmetic (the
 # ubfactor/balance comparisons in coarsening and FM refinement) producing the
 # EXACT same rounding as the reference build, not just an equally-valid one.
 # Without this, clang is free to fuse a*b+c into a single-rounding FMA within
@@ -518,6 +518,14 @@ foreach(dlu_metis_parity_target test_header_only_metis test_header_only_metis_in
   endif()
 endforeach()
 if(DLU_WITH_METIS)
+  # The port sorts with std::stable_sort, METIS with its own quicksort. These
+  # targets can install METIS's sort at run time (HeaderOnlyMetis/Sorting.h) to
+  # compare everything else element by element.
+  foreach(dlu_metis_hook_target test_header_only_metis test_header_only_metis_internal
+                                test_header_only_metis_ordering)
+    target_compile_definitions(${dlu_metis_hook_target} PRIVATE HEADER_ONLY_METIS_SORT_HOOK)
+  endforeach()
+
   # metis_internal_bridge.cpp needs METIS's own (non-installed) internal
   # headers -- metislib.h, struct.h, rename.h, gklib_rename.h, ... -- to reach
   # ctrl_t/graph_t/CompressGraph/etc. See that file for why it is a separate
@@ -697,6 +705,7 @@ if(DLU_BUILD_PROFILE_DRIVER)
   target_link_libraries(profile_header_only_metis PRIVATE dlu_test_common)
   if(DLU_WITH_METIS)
     target_link_libraries(profile_header_only_metis PRIVATE dlu_metis)
+    target_compile_definitions(profile_header_only_metis PRIVATE HEADER_ONLY_METIS_SORT_HOOK)
   endif()
   # Same FP pinning as the parity suites -- a profiling build that contracts
   # float ops differently would not be measuring the shipped ordering.

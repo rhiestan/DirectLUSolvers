@@ -434,8 +434,8 @@ int nodeNDWithDriver(IndexT nvtxs, const IndexT* xadj, const IndexT* adjncy, con
   return 1;  // METIS_OK
 }
 
-// The METIS-identical entry point: depth-first traversal drawing from the one
-// shared RNG stream the reference uses.
+// METIS's traversal: depth-first, drawing from the one
+// shared RNG stream, as the reference does.
 template <typename IndexT, typename RealT>
 int nodeND(IndexT nvtxs, const IndexT* xadj, const IndexT* adjncy, const IndexT* vwgt, IndexT* perm,
           IndexT* iperm) {

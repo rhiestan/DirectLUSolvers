@@ -131,12 +131,11 @@ class SupernodalLU;
     this project's `testdata/`: up to +200% fill on one matrix, -5% on another) — there is no
     universally correct choice.
   - [`Eigen::HeaderOnlyMetisOrdering<StorageIndex>`](HeaderOnlyMetis.md) (`HeaderOnlyMetis.h`,
-    **no library to link**) — a templated reimplementation of `METIS_NodeND` that produces *bit-identical*
-    permutations to `Eigen::MetisOrdering`, verified against the linked C library across this
-    project's whole test corpus. Use it wherever `MetisOrdering` would go when you would rather
-    not depend on METIS + GKlib at build time. Bit-identity is defined against a reference METIS
-    built with the default 32-bit `idx_t`/`real_t` and GKlib's `GKRAND=ON` (its portable
-    MT19937-64 rather than the platform `rand()`).
+    **no library to link**) — a templated reimplementation of `METIS_NodeND` with the same
+    ordering quality as `Eigen::MetisOrdering`. Its permutations differ from the C library's only
+    through the order among equal sort keys; see
+    [how it compares](HeaderOnlyMetis.md#how-it-compares-with-metis). Use it wherever
+    `MetisOrdering` would go when you would rather not depend on METIS + GKlib at build time.
   - `Eigen::AutoOrdering<StorageIndex>` (needs the same METIS dependency) — or the alias
     `Eigen::SupernodalLUAuto<Mat[,Executor]>` from `SupernodalLUAutoOrdering.h`. Tries AMD plus
     several deterministic METIS restarts, predicts each candidate's fill with a real (but
@@ -557,8 +556,8 @@ Both can be combined with a parallel executor via the alias's second template pa
 `Eigen::SupernodalLUMetis<Eigen::SparseMatrix<double>, Eigen::supernodal_lu::StdThreadExecutor>`.
 
 Both of the above link METIS + GKlib. For the same nested-dissection ordering with **nothing to
-link**, use `HeaderOnlyMetisOrdering` — a templated reimplementation of `METIS_NodeND` whose
-permutations are bit-identical to the C library's:
+link**, use `HeaderOnlyMetisOrdering` — a templated reimplementation of `METIS_NodeND` with the
+same ordering quality:
 
 ```cpp
 #include <HeaderOnlyMetis.h>
@@ -568,10 +567,10 @@ solver.compute(A);
 ```
 
 It is the ordering functor on its own rather than a solver alias, so it drops into `LeftRightLU`
-and `PointBlockLU` the same way. Being bit-identical, it gives exactly the fill and timings the
-`MetisOrdering` rows report throughout these documents — the only thing that changes is the
-build. See [HeaderOnlyMetis](HeaderOnlyMetis.md) for what parity is defined against, the module
-map, and the deterministic parallel variant.
+and `PointBlockLU` the same way. Its permutations are not identical to METIS's, so the
+`MetisOrdering` rows reported throughout these documents are representative of it rather than
+exact. See [HeaderOnlyMetis](HeaderOnlyMetis.md) for how the two compare, the module map, and the
+deterministic parallel variant.
 
 ### 10. Tuning amalgamation for a very fragmented matrix
 

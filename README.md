@@ -31,7 +31,7 @@ external dependency (METIS, oneTBB, OpenMP, MKL) is an opt-in header or an opt-i
 | [MultifrontalQR](doc/MultifrontalQR.md) | Rank-revealing sparse QR for any shape, with a multifrontal and a scalar engine chosen per matrix: equilibrated rank decision, **verified** by the smallest singular values of R11 and repaired with an SVD-decided deferred block; least-squares, minimum-norm and double-double-refined solutions. 5–6900x faster than `Eigen::SparseQR` on the SuiteSparse corpus (median 59x), and correct where `SparseQR` reports rank 622 of a full-rank 6316 or rank 2 of 2025. |
 | [RobustLU](doc/RobustLU.md) | The fallback ladder: one solver that escalates through strategies when the first fails, and reports what it tried and why it stopped. |
 | [PointBlockOrdering](doc/PointBlockOrdering.md) | Fill-reducing ordering on the *node* graph, for matrices with several unknowns per grid point. |
-| [HeaderOnlyMetis](doc/HeaderOnlyMetis.md) | `Eigen::HeaderOnlyMetisOrdering` — nested dissection, bit-identical to `METIS_NodeND`, with nothing to link; plus a deterministic parallel variant. |
+| [HeaderOnlyMetis](doc/HeaderOnlyMetis.md) | `Eigen::HeaderOnlyMetisOrdering` — METIS's nested dissection (`METIS_NodeND`) with nothing to link; plus a deterministic parallel variant. |
 | [Parallelism](doc/Parallelism.md) | The `Executor` concept and its four backends, the two parallel mechanisms, and every scaling measurement (including the machine ceiling that bounds them). |
 | [Testing](doc/Testing.md) | Building, the CTest suites, the fill regression baselines, the SuiteSparse corpus, and the benchmark/profiling drivers. |
 
@@ -250,7 +250,7 @@ repository (`DLU_EIGEN_DIR`, else `find_package(Eigen3)`).
 | `test/profile_driver.cpp` | Per-phase driver for a profiler (not a test, not built by default). See [Profiling](doc/Testing.md#profiling-where-the-time-actually-goes). |
 | `test/test_pointblock_lu.cpp` | `PointBlockLU` correctness: orderings and their permutation conventions, unsymmetric patterns, the replay path against fresh factorizations, degenerate sizes, structural singularity, and the reliability accessors — the condition estimate against a closed-form κ, the ill-conditioned system whose residual is tiny and whose answer is worthless, and the promise that a default solve pays for none of it. |
 | `test/test_parallel_consistency.cpp` | Serial-vs-parallel agreement for the chunked intra-supernode paths of both solvers: fill must match exactly, and the parallel solve must be no less accurate. |
-| `test/test_header_only_metis.cpp` | Full-corpus gate for the header-only METIS port: `perm`/`iperm` must be byte-identical to the linked C `METIS_NodeND` on every test matrix. Passes trivially without METIS. |
+| `test/test_header_only_metis.cpp` | Full-corpus gate for the header-only METIS port against the linked C `METIS_NodeND`: identical `perm`/`iperm` with METIS's sort installed, comparable fill with the port's own. Passes trivially without METIS. |
 | `test/test_header_only_metis_internal.cpp` | Per-module white-box comparison against METIS internals (`libmetis__*`), so a mismatch localizes to one algorithm instead of one permutation. Uses `test/metis_internal_bridge.cpp`. |
 | `test/test_header_only_metis_ordering.cpp` | The `Eigen::HeaderOnlyMetisOrdering` wiring: permutation parity with `MetisOrdering`, identical solver fill, and — when built without METIS — that it works with nothing linked. |
 | `test/test_header_only_metis_parallel.cpp` | Determinism gate for the parallel ordering: byte-identical output at every thread count, with its own serial run as the oracle. See [Parallel ordering](doc/HeaderOnlyMetis.md#parallel-ordering). |
@@ -285,7 +285,7 @@ Mozilla Public License 2.0 (`LICENSE`), matching the surrounding Eigen code thes
 integrate with.
 
 The exception is `src/HeaderOnlyMetis/`, which is translated from METIS and GKlib and keeps
-their licenses (Apache-2.0, BSD-3-Clause and, for its sort routine, **LGPL-2.1-or-later**).
+their licenses (Apache-2.0 and BSD-3-Clause).
 Only `HeaderOnlyMetis.h` includes it.
 
 `THIRD-PARTY-NOTICES.md` records the external work these solvers build on, and

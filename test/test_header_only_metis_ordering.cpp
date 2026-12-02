@@ -1,7 +1,7 @@
 // Phase 4 of the header-only METIS port: the wiring check.
 //
-// test_header_only_metis.cpp already proves the ALGORITHM is bit-identical to
-// the reference C library, comparing perm/iperm straight out of nodeND(). This
+// test_header_only_metis.cpp already checks the ALGORITHM against the
+// reference C library, comparing perm/iperm straight out of nodeND(). This
 // suite covers the layer above it -- Eigen::HeaderOnlyMetisOrdering, the
 // drop-in replacement for Eigen::MetisOrdering in HeaderOnlyMetis.h -- and
 // asks a different question: does the glue hand the solvers the same thing the
@@ -9,15 +9,16 @@
 //
 // Four things get checked, and only the first needs METIS present:
 //
-//   1. permutation parity: HeaderOnlyMetisOrdering and MetisOrdering produce
-//      element-wise identical PermutationTypes on the same Eigen matrix. This
-//      is what makes it a drop-in replacement rather than merely a good
-//      ordering. It also pins the permutation DIRECTION, which no residual
+//   1. permutation parity: with METIS's sort installed in the port
+//      (testing/MetisSortHook.h), HeaderOnlyMetisOrdering and MetisOrdering
+//      produce element-wise identical PermutationTypes on the same Eigen
+//      matrix. This is what makes it a drop-in replacement rather than merely
+//      a good ordering. It also pins the permutation DIRECTION, which no residual
 //      check can see (a reversed permutation still solves to machine
 //      precision, it just inflates fill -- 250-350x on 3D FEM here).
 //
 //   2. solver parity: SupernodalLU and LeftRightLU produce identical fill
-//      (nnzL/nnzU) with either ordering. Fill is a deterministic function of
+//      (nnzL/nnzU) with either ordering, again with METIS's sort installed. Fill is a deterministic function of
 //      the permutation, so this is the end-to-end consequence of (1).
 //
 //   3. standalone correctness: the same solvers, driven by
@@ -56,6 +57,8 @@
 #include <iostream>
 
 #include <Eigen/MetisSupport>
+
+#include "testing/MetisSortHook.h"
 #endif
 
 using Eigen::SparseMatrix;
@@ -99,6 +102,7 @@ VectorXd deterministicRhs(const SparseMatrix<double>& A, unsigned seed) {
 
 #ifdef HAVE_METIS
 void checkPermutationParity() {
+  const lu_testing::ScopedMetisSort metisSort;
   for (const Case& c : cases()) {
     Eigen::HeaderOnlyMetisOrdering<int> headerOnly;
     Eigen::MetisOrdering<int> reference;
@@ -168,6 +172,7 @@ void checkSolverStandalone(const std::string& solverName) {
 // only shows up in the factor size.
 template <typename SolverHeaderOnly, typename SolverReference>
 void checkSolverParity(const std::string& solverName) {
+  const lu_testing::ScopedMetisSort metisSort;
   for (const Case& c : cases()) {
     const std::string name = c.label + "/" + solverName;
     const SolveResult ho = factorAndSolve<SolverHeaderOnly>(c.A);
@@ -249,6 +254,23 @@ void checkShape(const std::string& name, const Graph& g) {
   header_only_metis::nodeNDParallel<int, float>(n, xadj.data(), adjncy.data(), nullptr, tperm.data(), tiperm.data(),
                                                 threads);
   checkTrue(tperm == pperm && tiperm == piperm, name + ": parallel path thread-invariant");
+}
+
+// The shipped sort: keys increase, and equal keys keep their input order.
+void checkSortStandalone() {
+  std::mt19937 rng(11);
+  for (std::size_t n : {0, 1, 2, 9, 50, 2000}) {
+    for (int range : {1, 4, 1000}) {
+      std::uniform_int_distribution<int> key(0, range - 1);
+      std::vector<header_only_metis::IndexKeyValue<int>> kv(n);
+      for (std::size_t i = 0; i < n; ++i) kv[i] = {key(rng), static_cast<int>(i)};
+      header_only_metis::ikvSortInc<int>(n, kv.data());
+      bool ordered = true;
+      for (std::size_t i = 1; i < n; ++i)
+        ordered = ordered && (kv[i - 1].key < kv[i].key || (kv[i - 1].key == kv[i].key && kv[i - 1].val < kv[i].val));
+      checkTrue(ordered, "ikvSortInc: stable, n=" + std::to_string(n) + " keys=" + std::to_string(range));
+    }
+  }
 }
 
 void checkEdgeShapesStandalone() {
@@ -339,6 +361,7 @@ int main() {
 
   checkSolverStandalone<Eigen::SupernodalLU<SparseMatrix<double>, Ordering>>("SupernodalLU");
   checkSolverStandalone<Eigen::LeftRightLU<SparseMatrix<double>, Ordering>>("LeftRightLU");
+  checkSortStandalone();
   checkEdgeShapesStandalone();
 
   return lu_testing::summarize("test_header_only_metis_ordering");

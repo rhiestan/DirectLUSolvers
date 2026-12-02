@@ -5,12 +5,12 @@
 `Eigen::HeaderOnlyMetisOrdering<StorageIndex>` (`src/HeaderOnlyMetis.h`) is a drop-in
 replacement for `Eigen::MetisOrdering` that needs **no library on the link line**. It is a
 header-only, templated reimplementation of METIS's `METIS_NodeND` — the one entry point
-`Eigen::MetisOrdering` actually calls — and it produces **bit-identical** permutations to the C
-library across this project's entire test corpus.
+`Eigen::MetisOrdering` actually calls. It runs METIS's algorithm with one difference, the order
+among equal sort keys, so its permutations are **equivalent in quality** to the C library's but not
+identical to them.
 
 **License.** The code under `src/HeaderOnlyMetis/` is translated from METIS and GKlib and
-keeps their licenses, not this project's MPL-2.0: Apache-2.0, BSD-3-Clause and, for the sort
-routine, **LGPL-2.1-or-later**. See [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).
+keeps their licenses, not this project's MPL-2.0: Apache-2.0 and BSD-3-Clause. See [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).
 
 ```cpp
 #include <HeaderOnlyMetis.h>
@@ -29,20 +29,37 @@ Eigen::SupernodalLU<Eigen::SparseMatrix<double>, Eigen::HeaderOnlyMetisOrdering<
 Eigen::PointBlockLU<Eigen::SparseMatrix<double>, Eigen::HeaderOnlyMetisOrdering<int>> pb;
 ```
 
-Being bit-identical, it gives exactly the fill and timings the `MetisOrdering` rows report
-throughout these documents — the only thing that changes is the build.
+## How it compares with METIS
 
-## What "bit-identical" is defined against
+The port groups identical vertices (`CompressGraph`) and 2-hop matching candidates by sorting on a
+hash key. Where keys are equal it keeps the input order (`std::stable_sort`), while METIS's own
+quicksort reorders them. Another representative of a group sends the rest of the recursion down a
+different, equally valid path. The result depends on the matrix alone, not on the compiler or the
+standard library.
 
-Nested dissection is randomized, so the claim is only meaningful against a *specified*
-reference. Parity holds against a METIS built with:
+The effect on fill is small and goes both ways:
+
+- Cholesky fill of the symmetrized pattern, over the matrices `test_header_only_metis` runs:
+  **0.97x to 1.03x** of `METIS_NodeND`'s.
+- `LeftRightLU` fill over 57 matrices: identical on 41, smaller on 10, larger on 6; geometric mean
+  0.999x, range 0.93x to 1.04x.
+
+The `MetisOrdering` rows reported throughout these documents are therefore representative of this
+class too, but not exact for it.
+
+## What the parity tests compare against
+
+The translation is verified against the C library element by element: a test build installs
+METIS's own sort in the port (`HEADER_ONLY_METIS_SORT_HOOK`, see `Sorting.h`), which removes the
+one intended difference. Nested dissection is randomized, so the comparison is only meaningful
+against a *specified* reference:
 
 - **`IDXTYPEWIDTH=32`, `REALTYPEWIDTH=32`** — METIS's own defaults. The port's `RealT` is
   pinned to `float` for exactly this reason: the balance thresholds on the ND path are integer
   truncations of products involving `real_t`, so a wider type silently moves them.
 - **GKlib's `GKRAND=ON`** — its portable MT19937-64, rather than the fallback to the platform
   CRT's `rand()`. With `GKRAND=OFF` (the CMake default) even the *reference* is not portable
-  across compilers, and "bit-identical" would mean "identical to whatever this CRT does today".
+  across compilers, and "identical" would mean "identical to whatever this CRT does today".
   Flipping this switch changes METIS's random stream, its orderings, and therefore the fill of
   every `+METIS` row in [the regression baselines](Testing.md#fill-regression-baselines).
 - **Strict floating point** — `-ffp-contract=off` on Clang/GCC, `/fp:strict` on MSVC, applied
@@ -76,7 +93,7 @@ default options. Concretely that is `SetupCtrl`'s defaults, `CompressGraph`, `Se
 `MlevelNestedDissection`, `MlevelNodeBisectionMultiple/L2/L1`, `CoarsenGraph` (RM/SHEM matching
 plus the 2-hop fallback), `InitSeparator`, `Refine2WayNode` (1-sided and 2-sided FM, plus
 balancing), `SplitGraphOrder`, `MMDOrder` as the small-graph base case, and GKlib's MT19937-64
-and counting sort.
+and the two sorts.
 
 Deliberately **not** ported, each confirmed unreachable on that path: `numflag`/Fortran
 numbering (Eigen never sets it), `PruneGraph` (`ctrl->pfactor` defaults to 0),
@@ -91,7 +108,7 @@ k-way partitioning, meshes, ParMETIS, multi-constraint weights and the Fortran b
 | `src/HeaderOnlyMetis/Workspace.h` | A bump/slot allocator standing in for `ctrl->mcore` + `iwspacemalloc`, handing back **uninitialized** reusable scratch. |
 | `src/HeaderOnlyMetis/Compress.h` | `CompressGraph` — on by default (`ctrl->compress = 1`). |
 | `src/HeaderOnlyMetis/MinimumDegree.h` | `genmmd`/`MMDOrder`, the small-graph base case. No RNG involved. |
-| `src/HeaderOnlyMetis/Sorting.h` | `BucketSortKeysInc` and the `ikvsort` family reachable on this path. |
+| `src/HeaderOnlyMetis/Sorting.h` | `BucketSortKeysInc` and `ikvSortInc` (a stable sort by key). |
 | `src/HeaderOnlyMetis/Coarsen.h` | `CoarsenGraph`/`CoarsenGraphNlevels`, RM/SHEM matching, 2-hop fallback, coarse-graph construction. |
 | `src/HeaderOnlyMetis/PQueue.h` | The FM priority queue. Templated, so it inlines — see the performance note below. |
 | `src/HeaderOnlyMetis/InitialSeparator.h` | `InitSeparator` (`initpart.c` + `separator.c`). |
@@ -103,7 +120,8 @@ k-way partitioning, meshes, ParMETIS, multi-constraint weights and the Fortran b
 ## Performance against the C library
 
 `test/profile_header_only_metis.cpp` times the port head-to-head against linked METIS on the
-same graph and asserts the permutations still match, so a speed run is also a correctness run:
+same graph. It then repeats the port's ordering with METIS's sort installed and checks that the
+permutations match, so a speed run also checks the translation:
 
 ```sh
 cmake -S . -B build -G Ninja -DDLU_WITH_METIS=ON -DDLU_BUILD_PROFILE_DRIVER=ON
@@ -111,20 +129,20 @@ cmake -S . -B build -G Ninja -DDLU_WITH_METIS=ON -DDLU_BUILD_PROFILE_DRIVER=ON
 ./build/profile_header_only_metis --synthetic --side port  # clean profile target
 ```
 
-Measured 2026-08-25: **1.06x the reference's ordering time**, bit-identical throughout; per
-matrix 1.02-1.09 with two matrices *faster* than the reference, and `dendrimer` / `setfos_2` the
-remaining ~1.2x outliers. It started at 1.17x, and what closed the gap was not algorithmic:
+Measured 2026-12-02: **1.04x the reference's ordering time** in total; per matrix mostly
+1.00-1.17x, with `setfos_2` the outlier at about 1.4x. Most of what keeps it close is not
+algorithmic:
 
 - The port's **FM refinement is faster than the reference's**, because `PQueue` is templated and
   inlines where METIS's `rpq*` functions are out-of-line calls (0.44 s of
   `rpqUpdate`/`rpqGetTop`/`rpqInsert` in the reference profile). Do not "optimize" `PQueue` into
   something that stops inlining.
-- The entire real gap was allocator traffic and value-initialization of scratch that the
-  reference gets uninitialized from `iwspacemalloc`. Three changes closed it — building each
+- Allocator traffic and value-initialization of scratch, which the reference gets uninitialized
+  from `iwspacemalloc`, are what to watch. Three measures keep them down: building each
   contracted vertex's edge list directly into `cadjncy` instead of a resize-and-append scratch
-  vector (the largest single win), the `Workspace.h` bump allocator, and a `PQueue` heap that
-  stays trivially constructible. All three are pure memory behaviour: no iteration order and no
-  arithmetic changes, so bit-identity survives them structurally rather than by luck.
+  vector, the `Workspace.h` bump allocator, and a `PQueue` heap that stays trivially
+  constructible. All three are pure memory behaviour, with no effect on iteration order or
+  arithmetic.
 
 ## Parallel ordering
 
@@ -170,7 +188,7 @@ the executor, the thread count, or the scheduling. Which is what gives it a test
 own serial run — and what lets its fill be pinned absolutely in the baselines.
 
 **Quality**, measured over the 42 matrices in `test/baselines/testdata.baseline` that both
-orderings factor: **mean +0.6% fill against METIS, median +0.3%, and lower fill on 17 of 42.**
+orderings factor: **mean +0.3% fill against METIS, median -0.1%, and lower fill on 22 of 42.**
 The one real outlier is `lap3d_16x16x16` at +25.3% — and `lap3d_20x20x20` is *better*, so this is
 not a "3D is worse" pattern. On quality grounds it is a fine default.
 
@@ -202,26 +220,29 @@ ctest --test-dir build -R test_header_only_metis --output-on-failure
 
 Four suites, each answering a different question:
 
-- **`test_header_only_metis`** — the full-corpus oracle. `perm`/`iperm` must be element-wise
-  identical to linked `METIS_NodeND` on every matrix: synthetic grids at sizes chosen to straddle
-  the algorithm's internal thresholds, the `testdata/` benchmark set, and the SuiteSparse corpus.
-  112 bit-identical assertions. Without `DLU_WITH_METIS` it reports that there is nothing to
-  check and passes, so a fresh checkout is never broken by a missing dependency.
+- **`test_header_only_metis`** — the full-corpus oracle, over synthetic grids at sizes chosen to
+  straddle the algorithm's internal thresholds, the `testdata/` benchmark set and the SuiteSparse
+  corpus. With METIS's sort installed, `perm`/`iperm` must be element-wise identical to linked
+  `METIS_NodeND` on every matrix. With the port's own sort, they must be reproducible, mutually
+  inverse permutations whose fill is at most 1.15x the reference's. Without `DLU_WITH_METIS` it
+  reports that there is nothing to check and passes, so a fresh checkout is never broken by a missing dependency.
 - **`test_header_only_metis_internal`** — per-module white-box comparison against METIS's own
   internals (`libmetis__CoarsenGraph`, `libmetis__CompressGraph`, `libmetis__InitSeparator`, …)
   via `test/metis_internal_bridge.cpp`, a separate translation unit that exists to dodge
   `rename.h`/`gklib_rename.h` macro collisions. This is what makes a mismatch localize to one
   algorithm instead of one permutation — a single early tie-break divergence otherwise cascades
-  into a completely different separator tree with no useful diff at the top.
+  into a completely different separator tree with no useful diff at the top. Runs with METIS's
+  sort installed.
 - **`test_header_only_metis_ordering`** — the Eigen wiring: permutation parity with
-  `MetisOrdering` element-wise, identical solver fill (`nnzL`/`nnzU`) through both `SupernodalLU`
-  and `LeftRightLU`, and — built with `DLU_WITH_METIS=OFF` — that it links and passes with no
-  METIS or GKlib on the link line at all, producing byte-identical residuals to the METIS build.
+  `MetisOrdering` element-wise and identical solver fill (`nnzL`/`nnzU`) through both
+  `SupernodalLU` and `LeftRightLU`, both with METIS's sort installed; and — built with
+  `DLU_WITH_METIS=OFF` — that it links and passes with no METIS or GKlib on the link line at all.
+  It checks that the sort is stable.
   It also runs the graph shapes at the algorithm's boundaries standalone, in every build: isolated
   vertices past `MMDSWITCH` (a separator side with no edges at all, ordered by MMD on an empty
   adjacency), cloned vertices that compress by more than 1.5× (the two-trial separator path), a
-  hub whose `CompressGraph` key — the sum of its neighbour indices — passes 2³¹ and must wrap to
-  the reference's bits rather than overflow, star and complete graphs, the empty matrix, and
+  hub whose `CompressGraph` key — the sum of its neighbour indices — passes 2³¹ and must wrap
+  rather than overflow, star and complete graphs, the empty matrix, and
   uncompressed input. Each has to give valid, mutually inverse, reproducible permutations on both
   the exact and the parallel path. The oracle suite above compares the same hub and edgeless
   shapes against METIS when it is linked.

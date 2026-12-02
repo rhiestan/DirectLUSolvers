@@ -16,12 +16,10 @@
 // branches are provably dead code, so ctrl is dropped from the signature
 // entirely rather than carried as an unused parameter.
 //
-// Depends on Sorting.h's ikvSortInc (GKlib's non-stable quicksort) for the
-// exact tie-break behaviour of ikvsorti on the adjacency-sum key -- ties are
-// common (many small graphs share `sum(adjncy)+i` collisions) and determine
-// which vertex becomes a merged group's representative, so this cannot be
-// swapped for std::sort/std::stable_sort without risking a different (still
-// "correct," but not bit-identical) representative choice.
+// Vertices are grouped by sorting on an adjacency-sum key. Keys collide often,
+// and among identical vertices the sort order decides which one represents the
+// merged group: Sorting.h's stable sort picks the lowest-numbered one, whereas
+// METIS's quicksort may pick another. Both are correct compressions.
 
 #ifndef DIRECTLUSOLVERS_HEADER_ONLY_METIS_COMPRESS_H
 #define DIRECTLUSOLVERS_HEADER_ONLY_METIS_COMPRESS_H
@@ -64,8 +62,7 @@ std::unique_ptr<Graph<IndexT, RealT>> compressGraph(IndexT nvtxs, const IndexT* 
   // overflow, undefined in C but two's-complement in every build it ships in),
   // and the wrapped value is what its sort then orders by. Accumulating in the
   // unsigned type and converting back gives exactly those bits with defined
-  // behaviour, so the tie-breaking -- and the representative each merged group
-  // gets -- stays identical to the reference.
+  // behaviour.
   typedef typename std::make_unsigned<IndexT>::type UIndexT;
   for (i = 0; i < nvtxs; i++) {
     UIndexT sum = 0;

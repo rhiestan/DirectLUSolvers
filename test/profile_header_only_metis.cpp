@@ -38,6 +38,8 @@
 
 #ifdef HAVE_METIS
 #include <metis.h>
+
+#include "testing/MetisSortHook.h"
 #endif
 
 #ifdef DLU_WITH_ITT
@@ -118,7 +120,14 @@ Timing profileOne(const Graph& g, int reps, bool wantPort, bool wantRef, int thr
   }
 
 #ifdef HAVE_METIS
-  t.identical = (!wantPort || !wantRef) || (permPort == permRef && ipermPort == ipermRef);
+  // The timed runs use the port's own sort. The comparison with the reference
+  // is made on one more run, with METIS's sort installed.
+  if (wantPort && wantRef) {
+    const lu_testing::ScopedMetisSort metisSort;
+    header_only_metis::nodeND<int, float>(g.n, g.xadj.data(), g.adjncy.data(), nullptr, permPort.data(),
+                                          ipermPort.data());
+    t.identical = permPort == permRef && ipermPort == ipermRef;
+  }
 #endif
 
   if (threads > 0) {
