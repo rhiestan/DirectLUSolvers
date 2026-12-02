@@ -92,6 +92,22 @@ Verified on this project's setup: clang 22 with `-fopenmp=libomp`, and oneTBB
 TBBExecutor(n)` re-capping concurrency across successive assignments) is checked
 explicitly, as is `OpenMPExecutor`'s thread-count override.
 
+## ThreadSanitizer
+
+The tests that run on more than one thread carry the label `threaded`. To check them for data
+races (clang or gcc, on a platform with ThreadSanitizer):
+
+```sh
+cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDLU_SANITIZE=thread
+cmake --build build-tsan --target threaded_tests
+ctest --test-dir build-tsan -L threaded -LE suitesparse
+```
+
+This covers the `std::thread` pool. For the TBB executor add `-DDLU_WITH_TBB=ON` and point
+`DLU_TBB_DIR` at a oneTBB built with `-DTBB_SANITIZE=thread`: an uninstrumented TBB, like an
+uninstrumented OpenMP runtime, makes ThreadSanitizer report races that are not there. The
+`tsan` job in CI does this.
+
 ## Fill regression baselines
 
 `test_regression` is the suite that guards the failure mode the others cannot

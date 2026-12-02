@@ -63,6 +63,8 @@ env:
   # The mpfix release the multiprecision job builds against: the minimum that
   # CMakeLists.txt accepts (DLU_MPFIX_MIN_VERSION).
   MPFIX_REF: v0.1.0
+  # oneTBB release the ThreadSanitizer job builds from source.
+  ONETBB_REF: v2022.0.0
 
 jobs:
   quick:
@@ -176,6 +178,66 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build -C Release -L multiprecision --output-on-failure
+
+  # Data races and lock-order inversions in the threaded paths, with the
+  # std::thread pool and with oneTBB. oneTBB is built from source with the same
+  # instrumentation: ThreadSanitizer cannot see the synchronization inside an
+  # uninstrumented library and reports races that are not there. The OpenMP
+  # executor is left out for that reason.
+  tsan:
+    name: ThreadSanitizer (ubuntu-latest, clang++)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TSAN_OPTIONS: halt_on_error=0:second_deadlock_stack=1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch pinned Eigen
+        run: |
+          git clone --filter=blob:none https://gitlab.com/libeigen/eigen.git eigen-src
+          cd eigen-src && git checkout ${{ env.EIGEN_COMMIT }}
+
+      - name: Fetch oneTBB
+        uses: actions/checkout@v4
+        with:
+          repository: uxlfoundation/oneTBB
+          ref: ${{ env.ONETBB_REF }}
+          path: onetbb-src
+
+      # Older ThreadSanitizer runtimes abort with "unexpected memory mapping"
+      # under the runner kernel's default address-space randomization.
+      - name: Reduce ASLR entropy
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Build oneTBB with ThreadSanitizer
+        run: |
+          cmake -S onetbb-src -B onetbb-build -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+            -DTBB_SANITIZE=thread -DTBB_TEST=OFF -DTBB_STRICT=OFF -DTBBMALLOC_BUILD=OFF \
+            -DCMAKE_INSTALL_LIBDIR=lib
+          cmake --build onetbb-build --parallel 4
+          cmake --install onetbb-build --prefix "$PWD/onetbb"
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+            -DDLU_EIGEN_DIR="$PWD/eigen-src" \
+            -DDLU_SANITIZE=thread \
+            -DDLU_WITH_TBB=ON -DDLU_TBB_DIR="$PWD/onetbb/lib/cmake/TBB"
+
+      - name: Build
+        run: cmake --build build --parallel 2 --target threaded_tests
+
+      # The corpus run is slow under the sanitizer, so it follows the
+      # SuiteSparse job's schedule.
+      - name: Test
+        run: ctest --test-dir build -L threaded -LE suitesparse --output-on-failure
+
+      - name: Test on the corpus
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: ctest --test-dir build -R '^test_parallel_consistency_corpus$' --output-on-failure
 
   suitesparse:
     name: SuiteSparse corpus

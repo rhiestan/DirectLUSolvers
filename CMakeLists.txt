@@ -165,6 +165,16 @@ option(DLU_WITH_PARDISO "Build the MKL PARDISO comparison"           OFF)
 option(DLU_WITH_OPENMP  "Test the OpenMPExecutor backend"            OFF)
 option(DLU_WITH_TBB     "Test the TBBExecutor backend"               OFF)
 
+# Build the tests under a sanitizer, e.g. -DDLU_SANITIZE=thread (clang or gcc).
+set(DLU_SANITIZE "" CACHE STRING "Value for -fsanitize= on all test targets")
+if(DLU_SANITIZE)
+  if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    message(FATAL_ERROR "DLU_SANITIZE needs clang or gcc")
+  endif()
+  add_compile_options(-fsanitize=${DLU_SANITIZE} -fno-omit-frame-pointer -g)
+  add_link_options(-fsanitize=${DLU_SANITIZE})
+endif()
+
 set(DLU_TESTDATA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../testdata"
     CACHE PATH "Directory holding the MatrixMarket benchmark matrices")
 if(NOT EXISTS "${DLU_TESTDATA_DIR}")
@@ -604,6 +614,18 @@ add_dlu_test_variant(test_parallel_consistency_corpus TARGET test_parallel_consi
 
 add_dlu_test(test_suitesparse SOURCE test/test_suitesparse.cpp
              LABELS "suitesparse;correctness")
+
+# The tests that run solver or ordering code on more than one thread, labelled
+# `threaded`: what the ThreadSanitizer CI job builds (`--target threaded_tests`)
+# and runs. test_parallel_consistency_corpus reuses one of these binaries.
+set(DLU_THREADED_TESTS test_executors test_leftright_lu test_supernodal_ldlt
+    test_multifrontal_qr test_header_only_metis_ordering
+    test_header_only_metis_parallel test_parallel_consistency)
+foreach(dlu_threaded_test ${DLU_THREADED_TESTS} test_parallel_consistency_corpus)
+  set_property(TEST ${dlu_threaded_test} APPEND PROPERTY LABELS threaded)
+endforeach()
+add_custom_target(threaded_tests)
+add_dependencies(threaded_tests ${DLU_THREADED_TESTS})
 # `--tier large` deliberately omits pre2: Eigen::SparseLU alone runs for minutes
 # at 3+ GB there, which no default `ctest` invocation should trigger. Run the
 # binary by hand (no arguments) for the full corpus.
