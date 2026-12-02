@@ -143,7 +143,7 @@ The answer is backward stable — it is the exact solution of a system a roundin
 `A` — and it is wrong by a factor of 70. Three accessors close that gap, in increasing cost:
 
 **`solveResidual()`, on by default.** `solve()` measures `‖b − Ax‖ / ‖b‖` against the original
-`A` and downgrades `info()` to `NumericalIssue` past `setSolveFailureThreshold()` (default 1e-6,
+`A`, column by column with the worst deciding, and downgrades `info()` to `NumericalIssue` past `setSolveFailureThreshold()` (default 1e-6,
 the same as `LeftRightLU`; `0` disables the check and the work with it). This is the contract the
 [README](../README.md) states for all three solvers.
 

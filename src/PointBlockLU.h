@@ -332,8 +332,9 @@ class PointBlockLU : public SparseSolverBase<PointBlockLU<MatrixType_, OrderingT
   void setSolveFailureThreshold(const RealScalar& tol) { m_solveFailureThreshold = tol; }
   RealScalar solveFailureThreshold() const { return m_solveFailureThreshold; }
 
-  /** The relative residual measured by the last solve(), NaN if the check is
-   *  disabled or no solve has run. */
+  /** The relative residual measured by the last solve() (that of the worst
+   *  column with several right-hand sides), NaN if the check is disabled or no
+   *  solve has run. */
   RealScalar solveResidual() const { return m_lastSolveRelativeResidual; }
 
   /** Compute the error bounds inside every solve() and let info() act on them.
@@ -1208,7 +1209,6 @@ void PointBlockLU<MatrixType, OrderingType>::recordSolveStatus(const RhsT& b,
   // diagnosis, which is the more useful message of the two.
   if (!m_factorized) return;
   typedef Matrix<Scalar, Dynamic, Dynamic> DenseMatrix;
-  const RealScalar bnorm = b.norm();
   // Product first, subtraction second -- deliberately NOT the fused `b - A*x`,
   // which Eigen evaluates in a different order and therefore rounds
   // differently. Matching LeftRightLU's order here keeps the two solvers'
@@ -1216,8 +1216,7 @@ void PointBlockLU<MatrixType, OrderingType>::recordSolveStatus(const RhsT& b,
   // the whole point of measuring.
   DenseMatrix r = m_originalMatrix * x;
   r = b - r;
-  const RealScalar resNorm = r.norm();
-  const RealScalar rel = (bnorm > RealScalar(0)) ? resNorm / bnorm : resNorm;
+  const RealScalar rel = left_right_lu::worstColumnRelativeResidual(b, r);
   m_lastSolveRelativeResidual = rel;
 
   const bool finite = x.allFinite() && (numext::isfinite)(rel);

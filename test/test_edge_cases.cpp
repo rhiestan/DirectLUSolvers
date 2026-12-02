@@ -31,6 +31,8 @@
 #include <vector>
 
 #include "LeftRightLU.h"
+#include "PointBlockLU.h"
+#include "SupernodalLDLT.h"
 #include "SupernodalLU.h"
 #include "testing/Check.h"
 #include "testing/TestMatrices.h"
@@ -284,6 +286,59 @@ void testCrossSolverDifferential() {
   }
 }
 
+// --------------------------------------------------------------------------
+//  Several right-hand sides
+// --------------------------------------------------------------------------
+
+// Every column is a system of its own, so one that came out wrong must fail the
+// solve however large the others are. The matrix is nearly singular in one 2x2
+// block: the first column lies away from that block and solves exactly, the
+// second needs an x so large that rounding alone leaves a residual far above the
+// failure threshold.
+template <typename Solver>
+void testOneBadColumn(const std::string& name) {
+  SpMat A(3, 3);
+  const std::vector<Eigen::Triplet<double>> t = {{0, 0, 2.0}, {1, 1, 3.0}, {1, 2, 1.0}, {2, 1, 1.0}, {2, 2, 1.0 / 3.0 + 1e-14}};
+  A.setFromTriplets(t.begin(), t.end());
+  Solver solver;
+  solver.compute(A);
+  if (solver.info() != Eigen::Success) {
+    lu_testing::note(name + ": declines the singular matrix at factorize()");
+    return;
+  }
+  MatrixXd b = MatrixXd::Zero(3, 2);
+  b(0, 0) = 1e12;
+  b(1, 1) = 1.0;
+  b(2, 1) = -1.0;
+  const MatrixXd x = solver.solve(b);
+  checkTrue(solver.info() != Eigen::Success, name + ": a bad column beside a large good one fails the solve");
+  checkTrue(solver.solveResidual() > solver.solveFailureThreshold(), name + ": solveResidual() is the worst column's");
+}
+
+// Refinement stops column by column, so a column is refined as well beside one
+// nine orders of magnitude larger as it is alone.
+template <typename Solver>
+void testColumnsRefineSeparately(const std::string& name) {
+  // Symmetric values, so that SupernodalLDLT solves the same system.
+  const SpMat W = lu_testing::weakDiagonal(300, 13);
+  const SpMat A = 0.5 * (W + SpMat(W.transpose()));
+  const Eigen::Index n = A.rows();
+  MatrixXd b(n, 2);
+  b.col(0) = 1e9 * (A * rampRhs(n));
+  b.col(1) = VectorXd::Ones(n);
+  Solver solver;
+  solver.compute(A);
+  const MatrixXd x = solver.solve(b);
+  checkTrue(solver.info() == Eigen::Success, name + ": two columns of different size solve");
+  for (int c = 0; c < 2; ++c) {
+    const VectorXd bc = b.col(c);
+    const VectorXd alone = solver.solve(bc);
+    const double rBlock = (A * x.col(c) - bc).norm() / bc.norm();
+    const double rAlone = (A * alone - bc).norm() / bc.norm();
+    check(rBlock <= 10 * rAlone + 1e-14, name + ": column " + std::to_string(c) + " as accurate as alone", rBlock);
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -300,6 +355,16 @@ int main() {
   testRefactorize<Eigen::SupernodalLU<SpMat>>("SupernodalLU");
   testRefactorize<Eigen::LeftRightLU<SpMat>>("LeftRightLU");
   testRepeatedSolves();
+
+  std::printf("Several right-hand sides:\n");
+  testOneBadColumn<Eigen::SupernodalLU<SpMat>>("SupernodalLU");
+  testOneBadColumn<Eigen::LeftRightLU<SpMat>>("LeftRightLU");
+  testOneBadColumn<Eigen::PointBlockLU<SpMat>>("PointBlockLU");
+  testOneBadColumn<Eigen::SupernodalLDLT<SpMat>>("SupernodalLDLT");
+
+  testColumnsRefineSeparately<Eigen::SupernodalLU<SpMat>>("SupernodalLU");
+  testColumnsRefineSeparately<Eigen::LeftRightLU<SpMat>>("LeftRightLU");
+  testColumnsRefineSeparately<Eigen::SupernodalLDLT<SpMat>>("SupernodalLDLT");
 
   std::printf("Cross-solver differential:\n");
   testCrossSolverDifferential();

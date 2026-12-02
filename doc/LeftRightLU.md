@@ -389,7 +389,8 @@ scheduler's headline advantage, which requires a parallel executor (see
 `LeftRightLU` shares SupernodalLU's full option surface (static-pivot threshold, refinement
 method/tolerance, matching, equilibration, amalgamation, `setMaxBlockSize`, the `Executor`
 accessor, `transpose()`/`adjoint()`, `matrixL()`/`matrixU()`, `determinant()`, the honest
-`info()`/`solveResidual()` failure check, …). The differences:
+`info()`/`solveResidual()` failure check, …). With several right-hand sides, each column is
+refined and judged on its own, and `solveResidual()` is the worst column's. The differences:
 
 - **`setPivoting(left_right_lu::Pivoting mode)`** — `None` / `Partial` (row-only) / `Complete`
   (row + column, **default**). `setDiagonalPivoting(true|false)` is a convenience alias

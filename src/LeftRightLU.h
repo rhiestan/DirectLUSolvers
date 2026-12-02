@@ -456,7 +456,8 @@ class LeftRightLU : public SparseSolverBase<LeftRightLU<MatrixType_, OrderingTyp
   void setSolveFailureThreshold(const RealScalar& tol) { m_solveFailureThreshold = tol; }
   RealScalar solveFailureThreshold() const { return m_solveFailureThreshold; }
 
-  /** The relative residual ||b - A x|| / ||b|| measured by the last solve(). */
+  /** The relative residual ||b - A x|| / ||b|| measured by the last solve(); with
+   *  several right-hand sides, that of the worst column. */
   RealScalar solveResidual() const { return m_lastSolveRelativeResidual; }
 
   // --- condition estimation & error bounds ----------------------------------
@@ -2884,11 +2885,9 @@ template <typename ApplyA>
 void LeftRightLU<MatrixType, OrderingType, Executor>::recordSolveStatus(const DenseMatrix& rhs,
                                                                         const DenseMatrix& solution,
                                                                         ApplyA applyA) const {
-  const RealScalar rhsNorm = rhs.norm();
   DenseMatrix product(rhs.rows(), rhs.cols());
   applyA(solution, product);
-  const RealScalar resNorm = (rhs - product).norm();
-  const RealScalar relResid = (rhsNorm > RealScalar(0)) ? resNorm / rhsNorm : resNorm;
+  const RealScalar relResid = left_right_lu::worstColumnRelativeResidual(rhs, rhs - product);
   m_lastSolveRelativeResidual = relResid;
   const bool usable = solution.allFinite() && (numext::isfinite)(relResid) &&
                       relResid <= m_solveFailureThreshold;
@@ -3270,6 +3269,22 @@ void LeftRightLU<MatrixType, OrderingType, Executor>::refineSolution(const Dense
   const Index n = rhs.rows();
   const Index nrhs = rhs.cols();
 
+  // Each right-hand side is refined on its own: stopping tests on the norm of
+  // the whole block would end the refinement of a small column once the large
+  // ones had converged.
+  if (nrhs > 1) {
+    Index iterations = 0;
+    for (Index c = 0; c < nrhs; ++c) {
+      const DenseMatrix b1 = rhs.col(c);
+      DenseMatrix x1 = solution.col(c);
+      refineSolution(b1, x1, applyA, applyPrec, formResidual);
+      solution.col(c) = x1;
+      iterations = numext::maxi(iterations, m_lastRefinementIterations);
+    }
+    m_lastRefinementIterations = iterations;
+    return;
+  }
+
   if (m_extendedResidual && m_refinementMethod == left_right_lu::Refinement::IterativeRefinement) {
     refineExtended(rhs, solution, applyPrec, formResidual);
     return;
@@ -3302,14 +3317,7 @@ void LeftRightLU<MatrixType, OrderingType, Executor>::refineSolution(const Dense
     return;
   }
 
-  DenseMatrix bcol(n, 1), xcol(n, 1);
-  for (Index c = 0; c < nrhs; ++c) {
-    bcol.col(0) = rhs.col(c);
-    xcol.col(0) = solution.col(c);
-    const Index iters = bicgstabColumn(applyA, applyPrec, formResidual, bcol, xcol);
-    solution.col(c) = xcol.col(0);
-    m_lastRefinementIterations = numext::maxi(m_lastRefinementIterations, iters);
-  }
+  m_lastRefinementIterations = bicgstabColumn(applyA, applyPrec, formResidual, rhs, solution);
 
   // BiCGStab's own residual comes from its recurrence, not from b - Ax, so
   // extended precision cannot reach it there. Polishing afterwards is what makes

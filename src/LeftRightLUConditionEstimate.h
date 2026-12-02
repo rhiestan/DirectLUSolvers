@@ -288,6 +288,29 @@ RealScalar estimateForwardError(const RealScalar& conditionEstimate,
   return (bound < RealScalar(1)) ? bound : RealScalar(1);
 }
 
+/** rief The relative residual a solve is judged by:
+  * $\max_c \|r_c\| / \|b_c\|$, with $\|r_c\|$ alone for a zero column of
+  *  rhs.
+  *
+  * Each column is an independent system, so the worst one decides. A ratio of
+  * the block norms would let a column with a large right-hand side hide small
+  * ones that came out wrong. A NaN in any column gives NaN.
+  */
+template <typename RhsT, typename ResidualT>
+typename NumTraits<typename RhsT::Scalar>::Real worstColumnRelativeResidual(const RhsT& rhs,
+                                                                            const ResidualT& residual) {
+  typedef typename NumTraits<typename RhsT::Scalar>::Real RealScalar;
+  RealScalar worst(0);
+  for (Index c = 0; c < rhs.cols(); ++c) {
+    const RealScalar rhsNorm = rhs.col(c).norm();
+    const RealScalar resNorm = residual.col(c).norm();
+    const RealScalar rel = (rhsNorm > RealScalar(0)) ? resNorm / rhsNorm : resNorm;
+    // A max that keeps NaN, which numext::maxi would drop.
+    if (!(rel <= worst) && (worst == worst)) worst = rel;
+  }
+  return worst;
+}
+
 }  // namespace left_right_lu
 }  // namespace Eigen
 

@@ -2190,8 +2190,24 @@ void SupernodalLU<MatrixType, OrderingType, Executor>::refineSolution(const Dens
   const Index n = rhs.rows();
   const Index nrhs = rhs.cols();
 
+  // Each right-hand side is refined on its own: stopping tests on the norm of
+  // the whole block would end the refinement of a small column once the large
+  // ones had converged.
+  if (nrhs > 1) {
+    Index iterations = 0;
+    for (Index c = 0; c < nrhs; ++c) {
+      const DenseMatrix b1 = rhs.col(c);
+      DenseMatrix x1 = solution.col(c);
+      refineSolution(b1, x1, applyA, applyPrec);
+      solution.col(c) = x1;
+      iterations = numext::maxi(iterations, m_lastRefinementIterations);
+    }
+    m_lastRefinementIterations = iterations;
+    return;
+  }
+
   if (m_refinementMethod == supernodal_lu::Refinement::IterativeRefinement) {
-    // stationary refinement (all columns at once): keep the best iterate and
+    // stationary refinement: keep the best iterate and
     // stop on convergence, divergence, or the iteration cap.
     DenseMatrix best = solution;
     RealScalar bestNorm = NumTraits<RealScalar>::highest();
@@ -2217,15 +2233,8 @@ void SupernodalLU<MatrixType, OrderingType, Executor>::refineSolution(const Dens
     return;
   }
 
-  // BiCGStab, one right-hand-side column at a time.
-  DenseMatrix bcol(n, 1), xcol(n, 1);
-  for (Index c = 0; c < nrhs; ++c) {
-    bcol.col(0) = rhs.col(c);
-    xcol.col(0) = solution.col(c);
-    const Index iters = bicgstabColumn(applyA, applyPrec, bcol, xcol);
-    solution.col(c) = xcol.col(0);
-    m_lastRefinementIterations = numext::maxi(m_lastRefinementIterations, iters);
-  }
+  // BiCGStab, on the single column that is left by now.
+  m_lastRefinementIterations = bicgstabColumn(applyA, applyPrec, rhs, solution);
 }
 
 // Preconditioned BiCGStab for one column: solve (op) x = b with preconditioner

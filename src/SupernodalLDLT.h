@@ -374,7 +374,8 @@ class SupernodalLDLT : public SparseSolverBase<SupernodalLDLT<MatrixType_, UpLo_
     return m_conditionEstimate;
   }
 
-  /** Relative residual ||b - Ax|| / ||b|| measured by the last solve(). */
+  /** Relative residual ||b - Ax|| / ||b|| measured by the last solve(); with
+   *  several right-hand sides, that of the worst column. */
   RealScalar solveResidual() const { return m_lastSolveRelativeResidual; }
   /** Refinement steps taken by the last solve(). */
   Index iterativeRefinements() const { return m_lastRefinementIterations; }
@@ -2195,31 +2196,37 @@ void SupernodalLDLT<MatrixType, UpLo, OrderingType, Executor>::_solve_impl(const
   const bool refine =
       m_maxRefinementIterations > 0 && (!m_refineOnlyIfPerturbed || m_replacedPivots > 0);
   if (refine && m_size > 0) {
-    const RealScalar rhsNorm = rhs.norm();
-    DenseMatrix product(rhs.rows(), rhs.cols()), residual, correction(m_size, rhs.cols());
-    RealScalar bestNorm = NumTraits<RealScalar>::highest();
-    for (Index iter = 0; iter < m_maxRefinementIterations; ++iter) {
-      applyA(solution, product);
-      residual = rhs - product;
-      const RealScalar resNorm = residual.norm();
-      const RealScalar rel = (rhsNorm > RealScalar(0)) ? resNorm / rhsNorm : resNorm;
-      if (!(numext::isfinite)(rel) || rel <= m_refinementTolerance) break;
-      if (rel >= bestNorm) break;  // stalled or diverging: keep what we have
-      bestNorm = rel;
-      solveTriangular(residual, correction);
-      solution += correction;
-      ++m_lastRefinementIterations;
+    // One right-hand side at a time, so that each stops on its own residual.
+    Index iterations = 0;
+    DenseMatrix product(m_size, 1), residual, correction(m_size, 1);
+    for (Index c = 0; c < rhs.cols(); ++c) {
+      const RealScalar rhsNorm = rhs.col(c).norm();
+      DenseMatrix x1 = solution.col(c);
+      RealScalar bestNorm = NumTraits<RealScalar>::highest();
+      Index iter = 0;
+      for (; iter < m_maxRefinementIterations; ++iter) {
+        applyA(x1, product);
+        residual = rhs.col(c) - product;
+        const RealScalar resNorm = residual.norm();
+        const RealScalar rel = (rhsNorm > RealScalar(0)) ? resNorm / rhsNorm : resNorm;
+        if (!(numext::isfinite)(rel) || rel <= m_refinementTolerance) break;
+        if (rel >= bestNorm) break;  // stalled or diverging: keep what we have
+        bestNorm = rel;
+        solveTriangular(residual, correction);
+        x1 += correction;
+      }
+      solution.col(c) = x1;
+      iterations = numext::maxi(iterations, iter);
     }
+    m_lastRefinementIterations = iterations;
   }
 
   // Honest check: measure the true residual against the original operator and
   // downgrade info() rather than return a bad answer silently.
   {
-    const RealScalar rhsNorm = rhs.norm();
     DenseMatrix product(rhs.rows(), rhs.cols());
     applyA(solution, product);
-    const RealScalar resNorm = (rhs - product).norm();
-    const RealScalar rel = (rhsNorm > RealScalar(0)) ? resNorm / rhsNorm : resNorm;
+    const RealScalar rel = left_right_lu::worstColumnRelativeResidual(rhs, rhs - product);
     m_lastSolveRelativeResidual = rel;
     const bool usable =
         solution.allFinite() && (numext::isfinite)(rel) && rel <= m_solveFailureThreshold;
