@@ -453,6 +453,9 @@ if(DLU_WITH_MPFIX)
   endif()
   add_dlu_test(test_mpfix SOURCE test/test_mpfix.cpp LINK ${DLU_MPFIX_TARGET}
                LABELS "correctness;multiprecision")
+  # One unit per scalar type, to bound the compiler's memory use.
+  target_sources(test_mpfix PRIVATE test/test_mpfix_double.cpp test/test_mpfix_binary128.cpp
+                 test/test_mpfix_binary256.cpp test/test_mpfix_binary512.cpp)
   # A few corpus matrices in binary128/256/512, solved by every solver.
   add_dlu_test(test_mpfix_corpus SOURCE test/test_mpfix_corpus.cpp LINK ${DLU_MPFIX_TARGET}
                LABELS "correctness;multiprecision")
