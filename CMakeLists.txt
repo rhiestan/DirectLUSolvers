@@ -615,6 +615,32 @@ add_dlu_test(test_parallel_consistency SOURCE test/test_parallel_consistency.cpp
 add_dlu_test_variant(test_parallel_consistency_corpus TARGET test_parallel_consistency
                      LABELS "suitesparse;correctness;parallel")
 
+# All solvers (these, Eigen's, and optionally MKL PARDISO and SuiteSparse) on
+# one matrix per process; test/corpus_run.py sweeps a folder of matrices with it.
+# UMFPACK and CHOLMOD are GPL: link them for local comparison only and do not
+# distribute the resulting binary.
+option(DLU_BUILD_CORPUS_SOLVERS "Build the all-solver corpus runner (needs TBB)" OFF)
+if(DLU_BUILD_CORPUS_SOLVERS)
+  if(NOT DLU_WITH_TBB)
+    message(FATAL_ERROR "DLU_BUILD_CORPUS_SOLVERS needs DLU_WITH_TBB=ON")
+  endif()
+  add_executable(corpus_solvers test/corpus_solvers.cpp)
+  target_link_libraries(corpus_solvers PRIVATE dlu_test_common dlu_tbb)
+  if(DLU_WITH_PARDISO)
+    target_link_libraries(corpus_solvers PRIVATE dlu_pardiso)
+  endif()
+  foreach(_lib UMFPACK KLU CHOLMOD)
+    find_package(${_lib} CONFIG QUIET)
+    if(TARGET SuiteSparse::${_lib})
+      target_link_libraries(corpus_solvers PRIVATE SuiteSparse::${_lib})
+      target_compile_definitions(corpus_solvers PRIVATE HAVE_${_lib})
+      get_target_property(_inc SuiteSparse::${_lib} INTERFACE_INCLUDE_DIRECTORIES)
+      target_include_directories(corpus_solvers SYSTEM PRIVATE ${_inc})
+      message(STATUS "corpus_solvers: with ${_lib}")
+    endif()
+  endforeach()
+endif()
+
 add_dlu_test(test_suitesparse SOURCE test/test_suitesparse.cpp
              LABELS "suitesparse;correctness")
 
