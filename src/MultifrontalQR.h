@@ -355,8 +355,12 @@ class MultifrontalQR : public SparseSolverBase<MultifrontalQR<MatrixType_, Execu
 
   Index rows() const { return m_rows; }
   Index cols() const { return m_cols; }
-  ComputationInfo info() const { return m_info; }
-  const std::string& lastErrorMessage() const { return m_lastError; }
+  /** Success after a factorization that completed, but NumericalIssue after a
+   *  solve() whose result is not finite (a singular R11 the rank decision could
+   *  not isolate) or whose right-hand side is not finite. The next finite solve()
+   *  restores the factorization's status. */
+  ComputationInfo info() const { return m_solveFailed ? NumericalIssue : m_info; }
+  const std::string& lastErrorMessage() const { return m_solveFailed ? m_solveError : m_lastError; }
   bool isFactorized() const { return m_factorized; }
 
   /** Numerical rank: the number of live pivots, i.e. the order of R11. */
@@ -848,6 +852,8 @@ class MultifrontalQR : public SparseSolverBase<MultifrontalQR<MatrixType_, Execu
   mutable RealScalar m_lastOptimality = RealScalar(0);
   mutable Index m_lastRefinements = 0;
   mutable std::string m_solveNote;
+  mutable bool m_solveFailed = false;  // the last solve() returned non-finite values
+  mutable std::string m_solveError;
 
   // The column-scaled factorization an inconsistent least-squares solve falls
   // back to (see Scaling::Auto). Built on first need; 0 = not yet decided,
@@ -2883,6 +2889,8 @@ void MultifrontalQR<MatrixType, Executor>::_solve_impl(const MatrixBase<Rhs>& b,
   m_lastRefinements = 0;
   m_lastResidual = RealScalar(0);
   m_lastOptimality = RealScalar(0);
+  m_solveFailed = false;
+  m_solveError.clear();
   const bool minNorm = m_solution != multifrontal_qr::Solution::Basic && r < n;
   // The projection works in u = metric .* z (z: scaled coordinates in original
   // order), where the norm minimized is the 2-norm: metric = colScale for
@@ -3030,6 +3038,21 @@ void MultifrontalQR<MatrixType, Executor>::_solve_impl(const MatrixBase<Rhs>& b,
       x.array() *= m_colScale.array().template cast<Scalar>();
     }
     dest.col(col) = x;
+  }
+
+  // A result with NaN or Inf in it is never a solution, whatever the
+  // factorization reported, and neither is any answer to a right-hand side that
+  // is not finite (the NaN may sit in a row that never reaches x, but the
+  // residual is then meaningless): say so through info() instead of handing it
+  // back as a success. For a finite right-hand side the usual cause is an R11
+  // that is singular although its rank decision stood (lastErrorMessage() then
+  // still carries that note).
+  const bool rhsFinite = b.derived().allFinite();
+  if (!rhsFinite || !dest.derived().allFinite()) {
+    m_solveFailed = true;
+    m_solveError = rhsFinite ? "MultifrontalQR: solve produced non-finite values"
+                             : "MultifrontalQR: the right-hand side is not finite";
+    if (rhsFinite && !m_lastError.empty()) m_solveError += "; " + m_lastError;
   }
 
   // Diagnostics in the ORIGINAL matrix: A = Dr^-1 As Dc^-1.

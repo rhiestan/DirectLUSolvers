@@ -9,6 +9,7 @@
 #include <Eigen/Sparse>
 
 #include <complex>
+#include <limits>
 #include <random>
 #include <string>
 #include <vector>
@@ -722,6 +723,27 @@ void testMultipleRightHandSides() {
   check(worst < 1e-13, "multiple rhs: equals column-by-column solves", worst);
 }
 
+// A solve whose result is not finite is never reported as a success, and the
+// next finite solve restores the factorization's status. A non-finite
+// right-hand side is the reproducible way to get one: the factorization stays
+// valid, only that solve's answer is garbage.
+void testNonFiniteSolveIsReported() {
+  const auto A = dependentColumns<double>(80, 60, 41, 9);
+  const int m = int(A.rows());
+  Eigen::MultifrontalQR<Eigen::SparseMatrix<double>> qr;
+  qr.setEngine(g_engine);
+  qr.compute(A);
+  checkTrue(qr.info() == Eigen::Success, "non-finite solve: factorization succeeds");
+  Eigen::VectorXd bad = randomVector<double>(m, 3);
+  bad[m / 2] = std::numeric_limits<double>::quiet_NaN();
+  const Eigen::VectorXd x = qr.solve(bad);  // assigned: solve() is lazy
+  (void)x;
+  checkTrue(qr.info() == Eigen::NumericalIssue, "non-finite solve: info() is NumericalIssue");
+  checkTrue(!qr.lastErrorMessage().empty(), "non-finite solve: lastErrorMessage() explains");
+  const Eigen::VectorXd good = qr.solve(randomVector<double>(m, 4));
+  checkTrue(good.allFinite() && qr.info() == Eigen::Success, "non-finite solve: the next finite solve is a success");
+}
+
 // factorize() again on the same pattern, after a factorization that deferred
 // columns: the deferred structure stays, the new values decide the rank.
 void testRefactorizeAfterDeferral() {
@@ -1311,6 +1333,7 @@ int main() {
     std::printf("--- solves, reuse, options ---\n");
     testMultipleRightHandSides();
     testRefactorizeAfterDeferral();
+    testNonFiniteSolveIsReported();
     testExplicitZerosAndUncompressed();
     testNonFiniteInput();
     testUncompressedInput();

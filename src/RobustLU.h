@@ -642,6 +642,9 @@ robust_lu::Attempt RobustLU<MatrixType>::resolveExtended(const MatrixType& matri
   // The factorization is reused untouched: only the refinement settings change,
   // and those are consumed at solve() time. That is what makes this rung cost
   // one solve rather than one factorization.
+  const bool priorExtended = m_direct->extendedPrecisionResidual();
+  const left_right_lu::Refinement priorMethod = m_direct->refinementMethod();
+  const bool priorOnlyIfPerturbed = m_direct->refineOnlyIfPerturbed();
   m_direct->setExtendedPrecisionResidual(true);
   m_direct->setRefinementMethod(left_right_lu::Refinement::IterativeRefinement);
   m_direct->setRefineOnlyIfPerturbed(false);
@@ -659,10 +662,21 @@ robust_lu::Attempt RobustLU<MatrixType>::resolveExtended(const MatrixType& matri
   a.probeResidual = double(bn > RealScalar(0) ? (matrix * x - probe).norm() / bn
                                               : (matrix * x - probe).norm());
   a.accepted = acceptable(a, x.allFinite());
-  if (a.accepted)
+  if (a.accepted) {
     a.note =
-        "recovers digits lost to conditioning; kept (never worse than the plain residual, and "
-        "the factorization is unchanged)";
+        "recovers digits lost to conditioning; kept (the factorization is unchanged, only the "
+        "refinement is)";
+  } else {
+    // NOT "never worse": stationary refinement on the factors of a perturbed
+    // matrix can diverge where the default Krylov refinement converges
+    // (FIDAP/ex23: omega 3e-4 here against 4e-12 without). A rejected re-solve
+    // must not leave its settings behind, or every later solve() of the caller
+    // runs the worse method.
+    m_direct->setExtendedPrecisionResidual(priorExtended);
+    m_direct->setRefinementMethod(priorMethod);
+    m_direct->setRefineOnlyIfPerturbed(priorOnlyIfPerturbed);
+    a.note = rejection(a);
+  }
   if (a.replacedPivots > 0) a.conditionEstimate = refinedConditionEstimate(matrix);
   return a;
 }
@@ -724,8 +738,9 @@ void RobustLU<MatrixType>::concludeStable(const MatrixType& matrix, const robust
       // Backward-stable but losing digits to conditioning, and still inside
       // the range where extra residual precision can recover them. This rung
       // re-solves the SAME factors -- one extra solve, no refactorization.
-      // Its result is kept whether or not it is formally "accepted", because
-      // an extended residual is never worse than a working-precision one.
+      // It is kept only if the probe accepts it: on the factors of a perturbed
+      // matrix the stationary refinement it uses can diverge, and a rejected
+      // re-solve restores the refinement settings it found.
       Attempt ext = resolveExtended(matrix, extendedLabel);
       m_attempts.push_back(ext);
       if (ext.accepted) {

@@ -530,9 +530,17 @@ void testCorpus() {
   const char* singular[] = {"Muite/Chebyshev3", "Shyy/shyy41"};
   // Backward stable with kappa * eps in [1e-3, 1): the band where a singular
   // matrix and a merely ill-conditioned one look alike, so the QR's verified
-  // rank decides. The first two are rank deficient (by 1 and 3) and must come
-  // back as least-squares answers; the other three are full rank and keep
-  // their LU answer, now with a verified rank.
+  // rank decides. The first two are rank deficient (by 1 and 3); the other
+  // three are full rank and keep their LU answer, now with a verified rank.
+  //
+  // Whether a rank-deficient matrix lands in the band is not a property of the
+  // matrix: its condition estimate comes from the replaced pivot, which is
+  // rounding noise, and a different rounding of the dense kernels moves it by
+  // orders of magnitude. So the deficient ones are held to the contract, not to
+  // the band: either the rank check finds the deficiency and returns the
+  // least-squares answer, or the estimate lands at kappa * eps >= 1 and the
+  // result is a flagged IllConditioned with a diagnostic. Never a success that
+  // is not one (the "claimed success is real" check above).
   const char* bandDeficient[] = {"Lucifora/cell2", "HB/nnc1374"};
   const char* bandFullRank[] = {"Simon/raefsky5", "HB/mahindas", "Zitney/extr1b"};
 
@@ -572,9 +580,12 @@ void testCorpus() {
     for (const char* h : bandFullRank)
       if (m.label() == h) inBandFull = true;
     if (inBandDeficient) {
-      checkTrue(s.outcome() == rlu::Outcome::RankDeficient && s.info() == Eigen::Success &&
-                    s.rank() < Eigen::Index(A.cols()),
-                m.label() + ": the rank check finds it rank deficient");
+      const bool foundByRankCheck = s.outcome() == rlu::Outcome::RankDeficient &&
+                                    s.info() == Eigen::Success && s.rank() < Eigen::Index(A.cols());
+      const bool flaggedIllConditioned = s.outcome() == rlu::Outcome::IllConditioned &&
+                                         s.info() != Eigen::Success && !s.lastErrorMessage().empty();
+      checkTrue(foundByRankCheck || flaggedIllConditioned,
+                m.label() + ": rank deficiency is found by the rank check or flagged as ill-conditioned");
     } else if (inBandFull) {
       checkTrue(s.outcome() == rlu::Outcome::Solved && s.strategy() != rlu::Strategy::RankRevealing &&
                     s.rank() == Eigen::Index(A.cols()),
