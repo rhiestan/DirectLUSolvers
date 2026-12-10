@@ -23,8 +23,8 @@ Eigen and against Eigen 3.4.0), then installs the library and builds
 `test/install_consumer` against the installed copy. A scheduled job runs a
 real-matrix sweep over the checked-in SuiteSparse corpus. A third job runs the
 `multiprecision` label on every push, on the same three compilers:
-`test_mpfix` and `test_mpfix_corpus` against mpfix v0.1.0 (`MPFIX_REF` in the
-workflow, the minimum `DLU_MPFIX_MIN_VERSION` accepts), and on Linux
+`test_mpfix` and `test_mpfix_corpus` against mpfix v0.2.2 (`MPFIX_REF` in the
+workflow; `DLU_MPFIX_MIN_VERSION` accepts older ones), and on Linux
 `test_multiprecision` against the distribution's Boost.
 
 CI **pins Eigen to an exact commit**, deliberately. The fill baselines below

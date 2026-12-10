@@ -60,9 +60,9 @@ on:
 env:
   # Eigen master snapshot the fill baselines were recorded against.
   EIGEN_COMMIT: 94152044e
-  # The mpfix release the multiprecision job builds against: the minimum that
-  # CMakeLists.txt accepts (DLU_MPFIX_MIN_VERSION).
-  MPFIX_REF: v0.1.0
+  # The mpfix release the multiprecision job builds against. CMakeLists.txt
+  # accepts older ones down to DLU_MPFIX_MIN_VERSION.
+  MPFIX_REF: v0.2.2
   # oneTBB release the ThreadSanitizer job builds from source.
   ONETBB_REF: v2022.0.0
 
