@@ -511,7 +511,7 @@ int main(int argc, char** argv) {
     // this it would be the one code path a fill regression could slip through.
     row.push_back(measure<Eigen::SupernodalLU<SparseMatrix<double>>>(
         c.label, "SupernodalLU+MC64", Asym, [](Eigen::SupernodalLU<SparseMatrix<double>>& s) {
-          s.setMatchingMethod(Eigen::supernodal_lu::MatchingMethod::MC64);
+          s.setMatchingMethod(Eigen::dlu::MatchingMethod::MC64);
         }));
 #ifdef HAVE_METIS
     row.push_back(measure<Eigen::SupernodalLUMetis<SparseMatrix<double>>>(

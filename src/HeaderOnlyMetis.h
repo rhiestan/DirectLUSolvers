@@ -198,7 +198,7 @@ class HeaderOnlyMetisOrdering {
  *
  * \tparam StorageIndex the matrix's index type (typically int).
  * \tparam Executor     anything with parallelFor/concurrency; defaults to
- *                      serial. Eigen::supernodal_lu::StdThreadExecutor and the
+ *                      serial. Eigen::dlu::StdThreadExecutor and the
  *                      OpenMP/TBB backends all qualify.
  */
 template <typename StorageIndex, typename Executor = header_only_metis::SerialExecutor>

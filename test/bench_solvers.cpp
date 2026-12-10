@@ -74,7 +74,7 @@
 
 using Eigen::SparseMatrix;
 using Eigen::VectorXd;
-using Eigen::supernodal_lu::PooledExecutor;
+using Eigen::dlu::PooledExecutor;
 using lu_testing::ms;
 using Clock = lu_testing::Clock;
 

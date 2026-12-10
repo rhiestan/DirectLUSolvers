@@ -57,8 +57,8 @@ those licenses' conditions.
 | [Eigen](https://eigen.tuxfamily.org) | MPL-2.0 | Required. Used through its public API only (`SparseSolverBase`, `SparseCore`, `OrderingMethods`, dense kernels). No Eigen internals are copied or vendored; in particular no code is taken from `Eigen::SparseLU`, which these solvers are compared against but do not reuse. Same license as this project. |
 | [METIS](https://github.com/KarypisLab/METIS) + GKlib | Apache-2.0 | **Optional.** Used only via `SupernodalLUMetis.h` / `SupernodalLUAutoOrdering.h`, through Eigen's own `MetisSupport` wrapper. Linked, never vendored. |
 | [Intel oneMKL](https://www.intel.com/oneMKL) (PARDISO) | Intel proprietary | **Optional, test-only.** `compare_testdata.cpp` benchmarks against MKL PARDISO when `DLU_WITH_PARDISO=ON`. Not required to build or use the solvers. |
-| [oneTBB](https://github.com/uxlfoundation/oneTBB) | Apache-2.0 | **Optional.** `SupernodalLUExecutorTBB.h` forwards `parallelFor` to `oneapi::tbb::parallel_for`. Linked, never vendored. |
-| OpenMP runtime | per toolchain (LLVM: Apache-2.0 WITH LLVM-exception) | **Optional.** `SupernodalLUExecutorOpenMP.h` uses `#pragma omp` and `<omp.h>`. |
+| [oneTBB](https://github.com/uxlfoundation/oneTBB) | Apache-2.0 | **Optional.** `DirectLUExecutorTBB.h` forwards `parallelFor` to `oneapi::tbb::parallel_for`. Linked, never vendored. |
+| OpenMP runtime | per toolchain (LLVM: Apache-2.0 WITH LLVM-exception) | **Optional.** `DirectLUExecutorOpenMP.h` uses `#pragma omp` and `<omp.h>`. |
 | [SuiteSparse Matrix Collection](https://sparse.tamu.edu) | CC BY 4.0 (`test/matrices/CC-BY_4.0_License.txt`) | **Test data, distributed here.** The 38 matrices named by `test/matrices/suitesparse.manifest` are checked in under `test/matrices/suitesparse/`, repackaged to hold only the `.mtx` file of each; attribution, citation and the changes made are in `test/matrices/suitesparse/README.md`. Used by the tests only, never by the solvers. |
 
 ## Algorithmic lineage
@@ -86,7 +86,7 @@ refinement gated on whether a pivot was perturbed (`IPARM(8)`), and the
 log-determinant (`IPARM(33)`). Reimplemented from the published papers in
 `PardisoPapers/`; no PARDISO source was available or consulted.
 
-**MC64 / maximum-product matching** — `src/SupernodalLUMC64.h` implements the
+**MC64 / maximum-product matching** — `src/DirectLUMC64.h` implements the
 maximum-product assignment of I. S. Duff and J. Koster, *"On algorithms for
 permuting large entries to the diagonal of a sparse matrix"* (SIAM J. Matrix
 Anal. Appl., 2001), including the dual variables that yield the row/column

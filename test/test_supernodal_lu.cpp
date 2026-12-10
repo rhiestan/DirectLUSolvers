@@ -181,7 +181,7 @@ void testKrylovRefinement() {
   VectorXd b = A * xTrue;
 
   long long bumped = 0;
-  auto run = [&](Eigen::supernodal_lu::Refinement method) {
+  auto run = [&](Eigen::dlu::Refinement method) {
     Eigen::SupernodalLU<SparseMatrix<double>> s;
     s.setEquilibration(false);
     s.setStaticPivotThreshold(3.0);  // bump many pivots -> weak preconditioner
@@ -193,8 +193,8 @@ void testKrylovRefinement() {
     return (A * x - b).norm() / b.norm();
   };
 
-  const double irResid = run(Eigen::supernodal_lu::Refinement::IterativeRefinement);
-  const double bcgResid = run(Eigen::supernodal_lu::Refinement::BiCGStab);
+  const double irResid = run(Eigen::dlu::Refinement::IterativeRefinement);
+  const double bcgResid = run(Eigen::dlu::Refinement::BiCGStab);
 
   check(bcgResid < 1e-10, "BiCGStab refinement converges (weak preconditioner)", bcgResid);
   check(bcgResid < irResid * 1e-3, "BiCGStab beats stationary IR (weak preconditioner)",

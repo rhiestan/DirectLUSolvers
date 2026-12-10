@@ -301,7 +301,7 @@ void testParallelVsSerial() {
   const double residS = (A * xs - b).norm() / b.norm();
 
   Eigen::LeftRightLU<SparseMatrix<double>, Eigen::AMDOrdering<int>,
-                     Eigen::supernodal_lu::StdThreadExecutor>
+                     Eigen::dlu::StdThreadExecutor>
       parallel;
   parallel.compute(A);
   if (parallel.info() != Eigen::Success) {
@@ -324,7 +324,7 @@ void testParallelVsSerial() {
   for (int rep = 0; rep < 5; ++rep) {
     SparseMatrix<double> M = randomSymmetricPattern(400, 0.02, 100 + rep);
     Eigen::LeftRightLU<SparseMatrix<double>, Eigen::AMDOrdering<int>,
-                       Eigen::supernodal_lu::StdThreadExecutor>
+                       Eigen::dlu::StdThreadExecutor>
         p;
     p.compute(M);
     VectorXd bb = M * VectorXd::Random(400);
@@ -543,7 +543,7 @@ void testUnsymmetricPatternFeatures() {
   }
 
   Eigen::LeftRightLU<SparseMatrix<double>, Eigen::AMDOrdering<int>,
-                     Eigen::supernodal_lu::StdThreadExecutor>
+                     Eigen::dlu::StdThreadExecutor>
       parallel;
   parallel.compute(upwind2d(45, 45));
   const SparseMatrix<double> P = upwind2d(45, 45);
@@ -859,7 +859,7 @@ void testReducibleComplexWithMC64() {
   const SpMatC A = reducibleDenseBlocks<cd>(3, 8, 5, true);
   const int n = static_cast<int>(A.rows());
   Eigen::LeftRightLU<SpMatC> solver;
-  solver.setMatchingMethod(Eigen::supernodal_lu::MatchingMethod::MC64);
+  solver.setMatchingMethod(Eigen::dlu::MatchingMethod::MC64);
   solver.compute(A);
   checkTrue(solver.btfBlockCount() == 3, "MC64 + BTF: 3 blocks found");
   const Eigen::VectorXcd xTrue = Eigen::VectorXcd::Random(n);
@@ -1000,7 +1000,7 @@ void testTinyBlockSizes() {
     check(serial.info() == Eigen::Success && (x - xTrue).norm() / xTrue.norm() < 1e-8, name,
           (x - xTrue).norm() / xTrue.norm());
 
-    Eigen::LeftRightLU<SparseMatrix<double>, Eigen::AMDOrdering<int>, Eigen::supernodal_lu::StdThreadExecutor>
+    Eigen::LeftRightLU<SparseMatrix<double>, Eigen::AMDOrdering<int>, Eigen::dlu::StdThreadExecutor>
         parallel;
     parallel.setMaxBlockSize(bs);
     parallel.compute(A);
@@ -1039,7 +1039,7 @@ void testParallelSingularPath() {
     for (SparseMatrix<double>::InnerIterator it(A, j); it; ++it)
       if (it.row() == 800 || it.col() == 800) it.valueRef() = 0.0;
   A.prune(0.0);
-  Eigen::LeftRightLU<SparseMatrix<double>, Eigen::AMDOrdering<int>, Eigen::supernodal_lu::StdThreadExecutor>
+  Eigen::LeftRightLU<SparseMatrix<double>, Eigen::AMDOrdering<int>, Eigen::dlu::StdThreadExecutor>
       parallel;
   parallel.setStaticPivotThreshold(0.0);
   parallel.compute(A);

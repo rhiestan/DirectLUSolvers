@@ -53,7 +53,7 @@ struct IttTask {
 
 using Eigen::SparseMatrix;
 using Eigen::VectorXd;
-using Eigen::supernodal_lu::PooledExecutor;
+using Eigen::dlu::PooledExecutor;
 using Clock = std::chrono::steady_clock;
 
 // Threaded instantiations. PooledExecutor (not StdThreadExecutor) so the thread

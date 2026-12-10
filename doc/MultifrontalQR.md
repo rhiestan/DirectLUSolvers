@@ -48,7 +48,7 @@ Two defects of `Eigen::SparseQR`, both measured on this project's matrices, deci
 `Auto` tries COLAMD and AMD and keeps the smaller predicted R — skipping AMD when COLAMD's R is
 already within 2× of nnz(A), and stopping AMD's count once it passes COLAMD's), the column elimination tree
 straight from A (never forming AᴴA), a postorder, and the front partition. The partition is the
-shared one in `SupernodalLUSymbolic.h`, fed a *pseudo-adjacency* (each column's own rows are the
+shared one in `DirectLUSymbolic.h`, fed a *pseudo-adjacency* (each column's own rows are the
 rows whose leftmost column it is — everything else arrives through the tree), with the
 **cumulative-zero amalgamation rule**: the per-step rules the LU solvers use would merge an entire
 chain elimination tree (every banded matrix) into one dense front, which only their width cap

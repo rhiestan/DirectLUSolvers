@@ -6,7 +6,7 @@
 //
 //   phase 1  a maximum transversal permutes rows so every diagonal entry is
 //            structurally nonzero. LeftRightLU::analyzePattern already does
-//            this (SupernodalLUMatching / SupernodalLUMC64), so it is an input
+//            this (DirectLUMatching / DirectLUMC64), so it is an input
 //            here, not something this header computes.
 //
 //   phase 2  view the matched matrix as a digraph and find its strongly

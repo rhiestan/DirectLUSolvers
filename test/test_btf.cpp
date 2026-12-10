@@ -226,7 +226,7 @@ void testComponents() {
     checkTrue(rawBlocks < n, "unmatched permutation matrix: components are the cycles");
 
     std::vector<int> matchRow;
-    Eigen::supernodal_lu::maximumWeightMatching(A, matchRow);
+    Eigen::dlu::maximumWeightMatching(A, matchRow);
     std::vector<int> inv(n);
     for (int j = 0; j < n; ++j) inv[matchRow[j]] = j;
     std::vector<Triplet> mt;

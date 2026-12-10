@@ -21,8 +21,8 @@
 //
 // This Source Code Form is licensed under the Mozilla Public License v.2.0.
 
-#ifndef SUPERNODAL_LU_MATCHING_H
-#define SUPERNODAL_LU_MATCHING_H
+#ifndef DIRECT_LU_MATCHING_H
+#define DIRECT_LU_MATCHING_H
 
 #include <Eigen/Core>
 
@@ -32,7 +32,7 @@
 #include <vector>
 
 namespace Eigen {
-namespace supernodal_lu {
+namespace dlu {
 
 // Compute a row permutation that places large-magnitude entries on the diagonal.
 //
@@ -200,7 +200,7 @@ int permutationSign(const std::vector<StorageIndex>& perm) {
   return sign;
 }
 
-}  // namespace supernodal_lu
+}  // namespace dlu
 }  // namespace Eigen
 
-#endif  // SUPERNODAL_LU_MATCHING_H
+#endif  // DIRECT_LU_MATCHING_H

@@ -326,15 +326,15 @@ int main() {
   std::printf("Scalar-type coverage (float, complex<double>)\n");
 
   std::printf("float:\n");
-  testFloat<Eigen::SupernodalLU, Eigen::AMDOrdering<int>, Eigen::supernodal_lu::SerialExecutor>(
+  testFloat<Eigen::SupernodalLU, Eigen::AMDOrdering<int>, Eigen::dlu::SerialExecutor>(
       "SupernodalLU");
-  testFloat<Eigen::LeftRightLU, Eigen::AMDOrdering<int>, Eigen::supernodal_lu::SerialExecutor>(
+  testFloat<Eigen::LeftRightLU, Eigen::AMDOrdering<int>, Eigen::dlu::SerialExecutor>(
       "LeftRightLU");
 
   std::printf("complex<double>:\n");
-  testComplex<Eigen::SupernodalLU, Eigen::AMDOrdering<int>, Eigen::supernodal_lu::SerialExecutor>(
+  testComplex<Eigen::SupernodalLU, Eigen::AMDOrdering<int>, Eigen::dlu::SerialExecutor>(
       "SupernodalLU");
-  testComplex<Eigen::LeftRightLU, Eigen::AMDOrdering<int>, Eigen::supernodal_lu::SerialExecutor>(
+  testComplex<Eigen::LeftRightLU, Eigen::AMDOrdering<int>, Eigen::dlu::SerialExecutor>(
       "LeftRightLU");
 
   std::printf("complex robustness:\n");

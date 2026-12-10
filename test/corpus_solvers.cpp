@@ -33,7 +33,7 @@
 #include "RobustLU.h"
 #include "SupernodalLDLT.h"
 #include "SupernodalLU.h"
-#include "SupernodalLUExecutorTBB.h"
+#include "DirectLUExecutorTBB.h"
 #include "testing/MatrixMarket.h"
 
 #include <oneapi/tbb/global_control.h>
@@ -60,7 +60,7 @@
 namespace {
 
 using Eigen::Index;
-using Exec = Eigen::supernodal_lu::TBBExecutor;
+using Exec = Eigen::dlu::TBBExecutor;
 
 // --- binary matrix cache ---------------------------------------------------
 

@@ -101,8 +101,8 @@ defeat the solvers — see
 ## Requirements
 
 The core solvers (`SupernodalLU.h`, `LeftRightLU.h`, `PointBlockLU.h`, `SupernodalLDLT.h`,
-`MultifrontalQR.h`, `RobustLU.h`, and the shared `SupernodalLUExecutor.h` /
-`SupernodalLUMatching.h` / `SupernodalLUSupport.h`) need only Eigen and a C++17 compiler — no
+`MultifrontalQR.h`, `RobustLU.h`, and the shared `DirectLUExecutor.h` /
+`DirectLUMatching.h` / `DirectLUSupport.h`) need only Eigen and a C++17 compiler — no
 external dependencies, no linking beyond your usual Eigen setup. Everything else in the table
 below is an **opt-in** header that pulls in one extra dependency, listed per-header. This mirrors Eigen's own `*Support` module convention: the base solvers stay
 dependency-free so you only pay for what you use.
@@ -129,7 +129,7 @@ over every solver on four matrices (two 100×100 grid problems, `bwm2000`, `nasa
 0.1.0, Boost 1.92, Ryzen 9 5950X). `test/test_mpfix.cpp` runs the same checks, and
 `test/test_mpfix_corpus.cpp` solves a few corpus matrices with every solver in all three types.
 Both are built with `-DDLU_WITH_MPFIX=ON` (mpfix expected at `../mpfix`, or set `DLU_MPFIX_DIR`;
-without a checkout there, `find_package(mpfix)`), and CI runs them against mpfix v0.1.0.
+without a checkout there, `find_package(mpfix)`), and CI runs them against mpfix v0.2.2.
 
 ## Quick start
 
@@ -208,13 +208,13 @@ repository (`DLU_EIGEN_DIR`, else `find_package(Eigen3)`).
 | `src/SupernodalLDLT.h` | [`Eigen::SupernodalLDLT`](doc/SupernodalLDLT.md) — supernodal `LDL^T` for symmetric matrices, definite or indefinite. Reads one triangle, stores one factor, reports inertia. Eigen only. |
 | `src/SupernodalLDLT` | Umbrella header, `#include <SupernodalLDLT>`. |
 | `src/SupernodalLDLTMatching.h` | Symmetric weighted matching (Duff–Pralet): reads a maximum transversal as a set of 2×2 pivot candidates rather than as a row permutation (`SupernodalLDLT::setMatching`). |
-| `src/SupernodalLUSymbolic.h` | The symbolic analysis shared by every supernodal solver here: the A+Aᵀ adjacency graph, elimination tree, postorder, supernode partition with amalgamation, block structure, update lists, scheduling levels — plus the fill estimate used to rank candidate orderings. Free functions over plain vectors, so a solver passes its own state in and inherits nothing. No METIS dependency, unlike `SupernodalLUAutoOrdering.h`, which uses it. |
-| `src/SupernodalLUSupport.h` | Plain data structures shared by the analysis/factorization phases (`Supernode`, `RowBlock`, `UpdateSource`). |
-| `src/SupernodalLUMatching.h` | The maximum-transversal matching + permutation-sign helpers (`MatchingMethod::Transversal`). |
-| `src/SupernodalLUMC64.h` | Exact maximum-product matching with dual scaling (`MatchingMethod::MC64`). Eigen + standard library only. |
-| `src/SupernodalLUExecutor.h` | The [`Executor` concept](doc/Parallelism.md), plus the bundled `SerialExecutor` and `StdThreadExecutor` backends. No dependency beyond `<thread>`. |
-| `src/SupernodalLUExecutorOpenMP.h` | [`OpenMPExecutor`](doc/Parallelism.md#openmpexecutor) — optional, requires an OpenMP-enabled build. |
-| `src/SupernodalLUExecutorTBB.h` | [`TBBExecutor`](doc/Parallelism.md#tbbexecutor) — optional, requires oneAPI Threading Building Blocks. |
+| `src/DirectLUSymbolic.h` | The symbolic analysis shared by every supernodal solver here: the A+Aᵀ adjacency graph, elimination tree, postorder, supernode partition with amalgamation, block structure, update lists, scheduling levels — plus the fill estimate used to rank candidate orderings. Free functions over plain vectors, so a solver passes its own state in and inherits nothing. No METIS dependency, unlike `SupernodalLUAutoOrdering.h`, which uses it. |
+| `src/DirectLUSupport.h` | Plain data structures shared by the analysis/factorization phases (`Supernode`, `RowBlock`, `UpdateSource`). |
+| `src/DirectLUMatching.h` | The maximum-transversal matching + permutation-sign helpers (`MatchingMethod::Transversal`). |
+| `src/DirectLUMC64.h` | Exact maximum-product matching with dual scaling (`MatchingMethod::MC64`). Eigen + standard library only. |
+| `src/DirectLUExecutor.h` | The [`Executor` concept](doc/Parallelism.md), plus the bundled `SerialExecutor` and `StdThreadExecutor` backends. No dependency beyond `<thread>`. |
+| `src/DirectLUExecutorOpenMP.h` | [`OpenMPExecutor`](doc/Parallelism.md#openmpexecutor) — optional, requires an OpenMP-enabled build. |
+| `src/DirectLUExecutorTBB.h` | [`TBBExecutor`](doc/Parallelism.md#tbbexecutor) — optional, requires oneAPI Threading Building Blocks. |
 | `src/SupernodalLUMetis.h` | `SupernodalLUMetis<Mat[,Executor]>` alias wiring in METIS nested dissection. Optional, requires METIS + GKlib. |
 | `src/SupernodalLUAutoOrdering.h` | `SupernodalLUAuto<Mat[,Executor]>` alias: tries AMD and several METIS restarts, keeps the least-fill one. Optional, requires METIS + GKlib. |
 | `src/HeaderOnlyMetis.h` | [`Eigen::HeaderOnlyMetisOrdering<StorageIndex>`](doc/HeaderOnlyMetis.md) — a drop-in `MetisOrdering` replacement with **nothing to link**. Eigen only. |
@@ -278,6 +278,31 @@ The build defaults to **Release**, deliberately set before `project()` — on an
 toolchain the usual guard placed after it never fires and you silently get `-O0`, which is a
 50-100x timing error here. See [Testing](doc/Testing.md) for the full story, the baseline
 workflow, and the benchmark drivers.
+
+## Known limitations
+
+- **Real-matrix coverage.** All solvers were run over 1694 square SuiteSparse matrices, with limits of
+  300 s and 64 GB per matrix and solver and 16 threads.
+  `LeftRightLU` solved 1351 of them to a backward error of 1e-10 or better; 281 it declined and
+  flagged through `info()` (mostly structurally or numerically singular matrices that other
+  solvers also fail or answer only by luck), 32 timed out and 15 ran out of memory. None of our solvers
+  returned a wrong answer with `info() == Success`, with one exception that is not a defect:
+  `MultifrontalQR` on a rank-deficient least-squares problem returns *a* least-squares solution,
+  which is what it is asked for. About 40 results for our solvers lie between 1e-10 and 1e-6
+  backward error (accepted, but short of full accuracy). Always check `info()` after `solve()`.
+- **Eigen's AMD ordering can crash on a few huge matrices.** On `vanHeukelum/cage15` (5.2 million
+  rows) `Eigen::AMDOrdering` computes a negative degree and faults inside Eigen, which takes
+  `LeftRightLU`, `SupernodalLU` and `RobustLU` with it (all use AMD by default). The matrix would
+  exceed memory in any case. Use `HeaderOnlyMetisOrdering` or another ordering if a very large
+  matrix crashes in `analyzePattern()`.
+- **The default matching is not the best for SPD matrices.** `MatchingMethod::Transversal`
+  moves most columns off the diagonal on symmetric positive definite FEM matrices, which costs
+  fill and accuracy. `MatchingMethod::MC64` keeps the diagonal and, on such matrices, gave about
+  half the fill, accuracy near 1e-16 and a lower total time. Select it with
+  `setMatchingMethod(dlu::MatchingMethod::MC64)` if your matrices are well conditioned and structurally symmetric.
+- **Eigen version.** Eigen 3.4.0 and the pinned 5.0.1 snapshot are tested. The fill baselines
+  that guard the orderings are recorded against the snapshot; another Eigen may legitimately
+  produce different fill.
 
 ## License
 

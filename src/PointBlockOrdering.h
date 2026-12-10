@@ -60,7 +60,7 @@
 #include <Eigen/OrderingMethods>
 #include <Eigen/SparseCore>
 
-#include "SupernodalLUSymbolic.h"
+#include "DirectLUSymbolic.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -187,8 +187,8 @@ class PointBlockOrdering {
     if (candidates.empty()) return;
 
     IndexVector indexPtr, innerIndices;
-    supernodal_lu::symbolic::buildSymmetrizedGraph<StorageIndex>(A, indexPtr, innerIndices);
-    double best = supernodal_lu::symbolic::estimateFillFromPermutation(n, indexPtr, innerIndices, matperm);
+    dlu::symbolic::buildSymmetrizedGraph<StorageIndex>(A, indexPtr, innerIndices);
+    double best = dlu::symbolic::estimateFillFromPermutation(n, indexPtr, innerIndices, matperm);
     m_lastScalarNnzL = best;
     m_lastNnzL = best;
 
@@ -196,7 +196,7 @@ class PointBlockOrdering {
     for (const Candidate& c : candidates) {
       if (!buildNodeOrdering(A, n, c.nv, c.layout, candidatePerm)) continue;
       const double nnzL =
-          supernodal_lu::symbolic::estimateFillFromPermutation(n, indexPtr, innerIndices, candidatePerm);
+          dlu::symbolic::estimateFillFromPermutation(n, indexPtr, innerIndices, candidatePerm);
       if (nnzL < best) {
         best = nnzL;
         matperm = candidatePerm;

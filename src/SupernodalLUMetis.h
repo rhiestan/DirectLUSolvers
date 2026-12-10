@@ -45,7 +45,7 @@ namespace Eigen {
  *                     SupernodalLU (default SerialExecutor).
  */
 template <typename MatrixType_,
-          typename Executor_ = supernodal_lu::SerialExecutor>
+          typename Executor_ = dlu::SerialExecutor>
 using SupernodalLUMetis =
     SupernodalLU<MatrixType_, MetisOrdering<typename MatrixType_::StorageIndex>,
                  Executor_>;

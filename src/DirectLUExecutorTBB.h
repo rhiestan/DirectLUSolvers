@@ -1,12 +1,12 @@
 // SupernodalLU - oneAPI Threading Building Blocks (oneTBB) parallel-execution
 // backend.
 //
-// Implements the Executor concept from SupernodalLUExecutor.h
+// Implements the Executor concept from DirectLUExecutor.h
 // (template<class F> void parallelFor(Index,Index,F&&) const; int concurrency()
 // const) on top of oneapi::tbb::parallel_for, instead of the bundled
 // std::thread pool (StdThreadExecutor).
 //
-// Kept SEPARATE from SupernodalLUExecutor.h (which stays free of any
+// Kept SEPARATE from DirectLUExecutor.h (which stays free of any
 // threading-library dependency beyond <thread>): including this header
 // requires the oneTBB headers on the include path and linking against
 // tbb12/tbb (e.g. -ltbb12, or /link tbb12.lib on MSVC/clang-cl).
@@ -20,8 +20,8 @@
 // This Source Code Form is licensed under the Mozilla Public License v.2.0,
 // matching the surrounding Eigen code it integrates with.
 
-#ifndef SUPERNODAL_LU_EXECUTOR_TBB_H
-#define SUPERNODAL_LU_EXECUTOR_TBB_H
+#ifndef DIRECT_LU_EXECUTOR_TBB_H
+#define DIRECT_LU_EXECUTOR_TBB_H
 
 #include <Eigen/Core>
 
@@ -33,7 +33,7 @@
 #include <memory>
 
 namespace Eigen {
-namespace supernodal_lu {
+namespace dlu {
 
 // Parallel-execution backend driving oneTBB's own worker arena. See file
 // header for build requirements.
@@ -102,7 +102,7 @@ class TBBExecutor {
   std::shared_ptr<oneapi::tbb::global_control> m_control;
 };
 
-}  // namespace supernodal_lu
+}  // namespace dlu
 }  // namespace Eigen
 
-#endif  // SUPERNODAL_LU_EXECUTOR_TBB_H
+#endif  // DIRECT_LU_EXECUTOR_TBB_H

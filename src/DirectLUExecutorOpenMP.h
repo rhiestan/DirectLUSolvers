@@ -1,11 +1,11 @@
 // SupernodalLU - OpenMP parallel-execution backend.
 //
-// Implements the Executor concept from SupernodalLUExecutor.h
+// Implements the Executor concept from DirectLUExecutor.h
 // (template<class F> void parallelFor(Index,Index,F&&) const; int concurrency()
 // const) on top of OpenMP's `#pragma omp parallel for`, instead of the bundled
 // std::thread pool (StdThreadExecutor).
 //
-// Kept SEPARATE from SupernodalLUExecutor.h (which stays free of any threading
+// Kept SEPARATE from DirectLUExecutor.h (which stays free of any threading
 // library dependency beyond <thread>): including this header requires the
 // translation unit to be compiled with OpenMP enabled and linked against an
 // OpenMP runtime.
@@ -25,15 +25,15 @@
 // This Source Code Form is licensed under the Mozilla Public License v.2.0,
 // matching the surrounding Eigen code it integrates with.
 
-#ifndef SUPERNODAL_LU_EXECUTOR_OPENMP_H
-#define SUPERNODAL_LU_EXECUTOR_OPENMP_H
+#ifndef DIRECT_LU_EXECUTOR_OPENMP_H
+#define DIRECT_LU_EXECUTOR_OPENMP_H
 
 #include <Eigen/Core>
 
 #include <omp.h>
 
 namespace Eigen {
-namespace supernodal_lu {
+namespace dlu {
 
 // Parallel-execution backend driving OpenMP's own thread pool. See file
 // header for build requirements.
@@ -74,7 +74,7 @@ class OpenMPExecutor {
   int m_numThreads;
 };
 
-}  // namespace supernodal_lu
+}  // namespace dlu
 }  // namespace Eigen
 
-#endif  // SUPERNODAL_LU_EXECUTOR_OPENMP_H
+#endif  // DIRECT_LU_EXECUTOR_OPENMP_H

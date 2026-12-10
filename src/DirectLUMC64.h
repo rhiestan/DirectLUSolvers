@@ -1,6 +1,6 @@
 // SupernodalLU - MC64 maximum-product matching with dual scaling.
 //
-// SupernodalLUMatching.h computes a maximum TRANSVERSAL that prefers large
+// DirectLUMatching.h computes a maximum TRANSVERSAL that prefers large
 // entries: a magnitude-greedy seed completed by augmenting paths. Completing the
 // transversal is all the augmenting phase optimizes for, so it can displace good
 // diagonal entries with poor ones, and nothing compares the result against the
@@ -38,8 +38,8 @@
 //
 // This Source Code Form is licensed under the Mozilla Public License v.2.0.
 
-#ifndef SUPERNODAL_LU_MC64_H
-#define SUPERNODAL_LU_MC64_H
+#ifndef DIRECT_LU_MC64_H
+#define DIRECT_LU_MC64_H
 
 #include <Eigen/Core>
 
@@ -51,7 +51,7 @@
 #include <vector>
 
 namespace Eigen {
-namespace supernodal_lu {
+namespace dlu {
 
 // Exact maximum-product matching with the MC64 dual scaling.
 //
@@ -246,7 +246,7 @@ bool mc64Matching(const MatrixType& A,
   return perfect;
 }
 
-}  // namespace supernodal_lu
+}  // namespace dlu
 }  // namespace Eigen
 
-#endif  // SUPERNODAL_LU_MC64_H
+#endif  // DIRECT_LU_MC64_H

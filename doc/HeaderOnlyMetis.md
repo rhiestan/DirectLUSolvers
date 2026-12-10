@@ -115,7 +115,7 @@ k-way partitioning, meshes, ParMETIS, multi-constraint weights and the Fortran b
 | `src/HeaderOnlyMetis/SeparatorRefinement.h` | `Refine2WayNode` — 1-sided and 2-sided FM, plus balancing. |
 | `src/HeaderOnlyMetis/NestedDissection.h` | The driver: `MlevelNestedDissection`, the bisection trials, `SplitGraphOrder`, and the `nodeND()` entry point matching `METIS_NodeND`'s array signature. |
 | `src/HeaderOnlyMetis/NestedDissectionParallel.h` | The level-synchronous parallel driver, `nodeNDParallel()` — a different, deterministic ordering (see below). |
-| `src/HeaderOnlyMetis/Executor.h` | The duck-typed executor concept the parallel driver dispatches through. Deliberately *not* an include of `SupernodalLUExecutor.h`, so the port keeps its no-dependency property. |
+| `src/HeaderOnlyMetis/Executor.h` | The duck-typed executor concept the parallel driver dispatches through. Deliberately *not* an include of `DirectLUExecutor.h`, so the port keeps its no-dependency property. |
 
 ## Performance against the C library
 
@@ -151,9 +151,9 @@ algorithmic:
 
 ```cpp
 #include <HeaderOnlyMetis.h>
-#include <SupernodalLUExecutor.h>
+#include <DirectLUExecutor.h>
 
-using Exec = Eigen::supernodal_lu::PooledExecutor;
+using Exec = Eigen::dlu::PooledExecutor;
 Exec pool(8);
 
 Eigen::HeaderOnlyMetisParallelOrdering<int, Exec> ordering(pool);  // executor is borrowed

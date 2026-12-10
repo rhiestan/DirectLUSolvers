@@ -30,7 +30,7 @@
 
 #include "HeaderOnlyMetis/NestedDissection.h"
 #include "HeaderOnlyMetis/NestedDissectionParallel.h"
-#include "SupernodalLUExecutor.h"
+#include "DirectLUExecutor.h"
 #include "testing/MatrixMarket.h"
 #include "testing/MetisGraph.h"
 #include "testing/TestData.h"
@@ -131,7 +131,7 @@ Timing profileOne(const Graph& g, int reps, bool wantPort, bool wantRef, int thr
 #endif
 
   if (threads > 0) {
-    const Eigen::supernodal_lu::StdThreadExecutor exec(static_cast<unsigned>(threads));
+    const Eigen::dlu::StdThreadExecutor exec(static_cast<unsigned>(threads));
     std::vector<int> p(g.n), ip(g.n);
     for (int r = 0; r < reps; ++r) {
       DLU_ITT_TASK("parallel");

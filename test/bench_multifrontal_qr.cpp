@@ -59,8 +59,8 @@ int run(const std::string& path, const std::string& solver, int threads, int rep
   Vec x;
   if (solver.rfind("mfqr", 0) == 0) {
     using Eigen::multifrontal_qr::Engine;
-    Eigen::MultifrontalQR<SpMat, Eigen::supernodal_lu::PooledExecutor> qr;
-    qr.executor() = Eigen::supernodal_lu::PooledExecutor(threads);
+    Eigen::MultifrontalQR<SpMat, Eigen::dlu::PooledExecutor> qr;
+    qr.executor() = Eigen::dlu::PooledExecutor(threads);
     if (solver.find("-noverify") != std::string::npos) qr.setRankVerification(false);
     if (solver.find("-mf") != std::string::npos) qr.setEngine(Engine::Multifrontal);
     if (solver.find("-sc") != std::string::npos) qr.setEngine(Engine::Scalar);

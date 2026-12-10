@@ -34,7 +34,7 @@ using Clock = lu_testing::Clock;
 
 using Serial = Eigen::SupernodalLU<SparseMatrix<double>>;
 using Parallel = Eigen::SupernodalLU<SparseMatrix<double>, Eigen::AMDOrdering<int>,
-                                     Eigen::supernodal_lu::StdThreadExecutor>;
+                                     Eigen::dlu::StdThreadExecutor>;
 
 namespace {
 

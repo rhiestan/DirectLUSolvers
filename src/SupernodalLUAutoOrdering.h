@@ -37,14 +37,14 @@
 #include <Eigen/OrderingMethods>
 
 #include "SupernodalLU.h"
-#include "SupernodalLUSymbolic.h"
+#include "DirectLUSymbolic.h"
 
 #include <algorithm>
 #include <limits>
 #include <vector>
 
 namespace Eigen {
-namespace supernodal_lu {
+namespace dlu {
 
 // Fill-reducing ordering that automatically chooses between AMD and several
 // METIS nested-dissection restarts by predicting each candidate's symbolic
@@ -161,14 +161,14 @@ class AutoOrdering {
 
 };
 
-}  // namespace supernodal_lu
+}  // namespace dlu
 
 template <typename StorageIndex>
-using AutoOrdering = supernodal_lu::AutoOrdering<StorageIndex>;
+using AutoOrdering = dlu::AutoOrdering<StorageIndex>;
 
 /** \brief SupernodalLU that automatically chooses between AMD and several
  *         METIS nested-dissection restarts by predicted fill (see
- *         supernodal_lu::AutoOrdering / this file's header comment). Usually
+ *         dlu::AutoOrdering / this file's header comment). Usually
  *         the best default when METIS is available and matrix provenance
  *         (mesh-like vs. irregular) isn't known ahead of time.
  *
@@ -176,7 +176,7 @@ using AutoOrdering = supernodal_lu::AutoOrdering<StorageIndex>;
  * \tparam Executor_   optional parallel-execution backend, matching
  *                     SupernodalLU (default SerialExecutor).
  */
-template <typename MatrixType_, typename Executor_ = supernodal_lu::SerialExecutor>
+template <typename MatrixType_, typename Executor_ = dlu::SerialExecutor>
 using SupernodalLUAuto =
     SupernodalLU<MatrixType_, AutoOrdering<typename MatrixType_::StorageIndex>, Executor_>;
 

@@ -62,13 +62,13 @@
 using Eigen::MatrixXd;
 using Eigen::SparseMatrix;
 using Eigen::VectorXd;
-using Eigen::supernodal_lu::PooledExecutor;
+using Eigen::dlu::PooledExecutor;
 using lu_testing::ms;
 using Clock = lu_testing::Clock;
 
 // Both solvers instantiated on the reconfigurable pooled executor, so one solver
 // type covers the whole sweep (StdThreadExecutor cannot be reconfigured in place;
-// see PooledExecutor in SupernodalLUExecutor.h).
+// see PooledExecutor in DirectLUExecutor.h).
 using Snlu = Eigen::SupernodalLU<SparseMatrix<double>, Eigen::AMDOrdering<int>, PooledExecutor>;
 using Lrlu = Eigen::LeftRightLU<SparseMatrix<double>, Eigen::AMDOrdering<int>, PooledExecutor>;
 

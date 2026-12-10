@@ -100,7 +100,7 @@ void studyConcurrency(const Case& c, const std::vector<int>& ks) {
 void studyDispatch(const std::vector<int>& threadCounts) {
   std::printf("\n== Fork-join dispatch cost (StdThreadExecutor, empty body)\n");
   for (int t : threadCounts) {
-    Eigen::supernodal_lu::StdThreadExecutor exec((unsigned)t);
+    Eigen::dlu::StdThreadExecutor exec((unsigned)t);
     for (int r = 0; r < 100; ++r) exec.parallelFor(0, t, [](Eigen::Index) {});  // warm
     const int reps = 2000;
     const auto t0 = Clock::now();

@@ -11,7 +11,7 @@
 // win -- it is the redundant half of an LU of a symmetric matrix, not overhead.
 //
 // It is built on the SAME symbolic analysis as its two siblings
-// (SupernodalLUSymbolic.h: elimination tree, postorder, supernode partition with
+// (DirectLUSymbolic.h: elimination tree, postorder, supernode partition with
 // amalgamation, block structure, update lists, scheduling levels). Only the
 // numeric core and the solve differ. That is also why the analysis is worth
 // reading there rather than here.
@@ -102,9 +102,9 @@
 #include <string>
 #include <vector>
 
-#include "SupernodalLUSupport.h"
-#include "SupernodalLUSymbolic.h"
-#include "SupernodalLUExecutor.h"
+#include "DirectLUSupport.h"
+#include "DirectLUSymbolic.h"
+#include "DirectLUExecutor.h"
 #include "SupernodalLDLTMatching.h"
 #include "LeftRightLUConditionEstimate.h"
 
@@ -150,11 +150,11 @@ struct Inertia {
  *                       Eigen's AMD/METIS functors symmetrize their input, so a
  *                       single triangle is a valid argument to them.
  * \tparam Executor_     A parallel-execution backend (default SerialExecutor);
- *                       see SupernodalLUExecutor.h.
+ *                       see DirectLUExecutor.h.
  */
 template <typename MatrixType_, int UpLo_ = Lower,
           typename OrderingType_ = AMDOrdering<typename MatrixType_::StorageIndex>,
-          typename Executor_ = supernodal_lu::SerialExecutor>
+          typename Executor_ = dlu::SerialExecutor>
 class SupernodalLDLT : public SparseSolverBase<SupernodalLDLT<MatrixType_, UpLo_, OrderingType_, Executor_>> {
  protected:
   typedef SparseSolverBase<SupernodalLDLT<MatrixType_, UpLo_, OrderingType_, Executor_>> Base;
@@ -550,9 +550,9 @@ class SupernodalLDLT : public SparseSolverBase<SupernodalLDLT<MatrixType_, UpLo_
   OrderingType& orderingFunctor() { return m_orderingFunctor; }
 
  private:
-  typedef supernodal_lu::Supernode<StorageIndex> Supernode;
-  typedef supernodal_lu::RowBlock<StorageIndex> RowBlock;
-  typedef supernodal_lu::UpdateSource<StorageIndex> UpdateSource;
+  typedef dlu::Supernode<StorageIndex> Supernode;
+  typedef dlu::RowBlock<StorageIndex> RowBlock;
+  typedef dlu::UpdateSource<StorageIndex> UpdateSource;
 
   // One contiguous panel per supernode, column-major, (width + offDiag) rows by
   // width columns, so the diagonal block and the off-diagonal panel share a
@@ -657,8 +657,8 @@ class SupernodalLDLT : public SparseSolverBase<SupernodalLDLT<MatrixType_, UpLo_
     return a * b - numext::abs2(c);
   }
 
-  supernodal_lu::symbolic::PartitionOptions partitionOptions() const {
-    supernodal_lu::symbolic::PartitionOptions options;
+  dlu::symbolic::PartitionOptions partitionOptions() const {
+    dlu::symbolic::PartitionOptions options;
     options.relaxedSize = m_relaxedSize;
     options.maxZeroRows = m_maxAmalgamationZeroRows;
     options.fillFraction = m_amalgamationFillFraction;
@@ -1002,7 +1002,7 @@ template <typename MatrixType, int UpLo, typename OrderingType, typename Executo
 bool SupernodalLDLT<MatrixType, UpLo, OrderingType, Executor>::computeMatchedNumbering(
     const MatrixType& matrix) {
   const StorageIndex n = m_size;
-  namespace symbolic = supernodal_lu::symbolic;
+  namespace symbolic = dlu::symbolic;
 
   // The matching reads rows and columns alike, so it needs both triangles: a
   // single stored triangle is a different, unsymmetric problem and would be
@@ -1118,7 +1118,7 @@ void SupernodalLDLT<MatrixType, UpLo, OrderingType, Executor>::analyzePattern(co
     return;
   }
 
-  namespace symbolic = supernodal_lu::symbolic;
+  namespace symbolic = dlu::symbolic;
   m_matchedPairs = 0;
 
   // 1) the numbering: ordering plus postorder, from one of two paths. The
@@ -1131,7 +1131,7 @@ void SupernodalLDLT<MatrixType, UpLo, OrderingType, Executor>::analyzePattern(co
     // Eigen's AMD/METIS functors symmetrize whatever they are given, so passing a
     // single triangle orders the same graph the factorization will eliminate.
     PermutationType orderingPerm;
-    supernodal_lu::orderCompressed(m_orderingFunctor, matrix, orderingPerm);
+    dlu::orderCompressed(m_orderingFunctor, matrix, orderingPerm);
     if (orderingPerm.size() == 0) {  // NaturalOrdering reports the identity as empty
       for (StorageIndex i = 0; i < n; ++i) m_toInternal[i] = i;
     } else {
@@ -1535,9 +1535,9 @@ void SupernodalLDLT<MatrixType, UpLo, OrderingType, Executor>::applyUpdate(
       const StorageIndex destRow = rowBlock.firstRow - targetFirstColumn;
       const auto lower = srcLower.block(rowBlock.panelOffset, 0, rc, wSrc);
       if (rb == cb)  // straddles the diagonal: triangular output
-        supernodal_lu::subtractProductLower(targetDiag.block(destRow, targetColStart, rc, cc), lower, dl);
+        dlu::subtractProductLower(targetDiag.block(destRow, targetColStart, rc, cc), lower, dl);
       else  // entirely below it: a plain GEMM
-        supernodal_lu::subtractProduct(targetDiag.block(destRow, targetColStart, rc, cc), lower, dl);
+        dlu::subtractProduct(targetDiag.block(destRow, targetColStart, rc, cc), lower, dl);
     }
 
     // rows below the target's columns -> the target's off-diagonal panel.
@@ -1600,9 +1600,9 @@ void SupernodalLDLT<MatrixType, UpLo, OrderingType, Executor>::applyAllUpdatesCh
         const StorageIndex destRow = rowBlock.firstRow - targetFirstColumn;
         const auto lower = srcLower.block(rowBlock.panelOffset, 0, rc, wSrc);
         if (rb == cb)
-          supernodal_lu::subtractProductLower(targetDiag.block(destRow, targetColStart, rc, cc), lower, dl);
+          dlu::subtractProductLower(targetDiag.block(destRow, targetColStart, rc, cc), lower, dl);
         else
-          supernodal_lu::subtractProduct(targetDiag.block(destRow, targetColStart, rc, cc), lower, dl);
+          dlu::subtractProduct(targetDiag.block(destRow, targetColStart, rc, cc), lower, dl);
       }
     }
   }
@@ -1689,7 +1689,7 @@ void SupernodalLDLT<MatrixType, UpLo, OrderingType, Executor>::factorizeSupernod
   // concurrently on a level too narrow to fill the pool any other way.
   auto panelSolve = [&](Index start, Index len) {
     auto rows = lower.middleRows(start, len);
-    supernodal_lu::triangularSolveInPlace<OnTheRight>(diag.template triangularView<UnitLower>().adjoint(), rows);
+    dlu::triangularSolveInPlace<OnTheRight>(diag.template triangularView<UnitLower>().adjoint(), rows);
     for (StorageIndex q = 0; q < w;) {
       if (pivotKind[q] != 2) {
         rows.col(q) /= diag(q, q);

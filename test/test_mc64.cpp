@@ -32,7 +32,7 @@
 
 #include "LeftRightLU.h"
 #include "SupernodalLU.h"
-#include "SupernodalLUMC64.h"
+#include "DirectLUMC64.h"
 #include "testing/Check.h"
 #include "testing/TestMatrices.h"
 
@@ -42,7 +42,7 @@ using Eigen::VectorXd;
 using lu_testing::check;
 using lu_testing::checkTrue;
 
-namespace slu = Eigen::supernodal_lu;
+namespace slu = Eigen::dlu;
 
 namespace {
 

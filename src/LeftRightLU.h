@@ -10,7 +10,7 @@
 // what it costs and how to keep that cost down.
 //
 // What LeftRightLU shares with SupernodalLU (and reuses verbatim from the
-// supernodal_lu:: support/matching/executor headers):
+// dlu:: support/matching/executor headers):
 //   * The whole symbolic pipeline: MC64-style maximum-transversal matching,
 //     fill-reducing ordering, elimination tree + postorder, supernode detection
 //     with amalgamation/splitting, and block symbolic factorization.
@@ -95,11 +95,11 @@
 #include "LeftRightLUBlockTriangular.h"
 #include "LeftRightLUConditionEstimate.h"
 #include "LeftRightLUExtendedResidual.h"
-#include "SupernodalLUSupport.h"
-#include "SupernodalLUSymbolic.h"
-#include "SupernodalLUExecutor.h"
-#include "SupernodalLUMatching.h"
-#include "SupernodalLUMC64.h"
+#include "DirectLUSupport.h"
+#include "DirectLUSymbolic.h"
+#include "DirectLUExecutor.h"
+#include "DirectLUMatching.h"
+#include "DirectLUMC64.h"
 
 namespace Eigen {
 namespace left_right_lu {
@@ -211,7 +211,7 @@ class LeftRightLUTransposeView
  *                       specialization; Eigen's own AMD/METIS/COLAMD/Natural
  *                       functors are all handled already.
  * \tparam Executor_     A parallel-execution backend (default SerialExecutor);
- *                       see SupernodalLUExecutor.h. Supplies the worker count for
+ *                       see DirectLUExecutor.h. Supplies the worker count for
  *                       the dynamic scheduler (its concurrency()); the DAG
  *                       scheduling itself is driven by LeftRightLU, not by the
  *                       executor's fork-join parallelFor.
@@ -330,7 +330,7 @@ class LeftRightLUTransposeView
  * use of the factor accessors does not.
  */
 template <typename MatrixType_, typename OrderingType_ = AMDOrdering<typename MatrixType_::StorageIndex>,
-          typename Executor_ = supernodal_lu::SerialExecutor>
+          typename Executor_ = dlu::SerialExecutor>
 class LeftRightLU : public SparseSolverBase<LeftRightLU<MatrixType_, OrderingType_, Executor_>> {
  protected:
   typedef SparseSolverBase<LeftRightLU<MatrixType_, OrderingType_, Executor_>> Base;
@@ -665,16 +665,16 @@ class LeftRightLU : public SparseSolverBase<LeftRightLU<MatrixType_, OrderingTyp
   /** Maximum-transversal matching (MC64-style). On by default; permutes
    *  large-magnitude entries onto the diagonal before symbolic analysis. */
   void setMatching(bool on) {
-    m_matchingMethod = on ? supernodal_lu::MatchingMethod::Transversal
-                          : supernodal_lu::MatchingMethod::None;
+    m_matchingMethod = on ? dlu::MatchingMethod::Transversal
+                          : dlu::MatchingMethod::None;
   }
-  bool matching() const { return m_matchingMethod != supernodal_lu::MatchingMethod::None; }
+  bool matching() const { return m_matchingMethod != dlu::MatchingMethod::None; }
 
   /** Select the matching algorithm; see SupernodalLU::setMatchingMethod. `MC64`
    *  is the exact maximum-product assignment plus its dual scaling, and is
    *  opt-in because it costs O(n) shortest-path searches. */
-  void setMatchingMethod(supernodal_lu::MatchingMethod method) { m_matchingMethod = method; }
-  supernodal_lu::MatchingMethod matchingMethod() const { return m_matchingMethod; }
+  void setMatchingMethod(dlu::MatchingMethod method) { m_matchingMethod = method; }
+  dlu::MatchingMethod matchingMethod() const { return m_matchingMethod; }
   /** True if the last matching produced a full zero-free diagonal. A false here
    *  means the matrix is STRUCTURALLY SINGULAR: some column's nonzero rows are
    *  all claimed by other columns, so no row permutation can fill the diagonal.
@@ -904,9 +904,9 @@ class LeftRightLU : public SparseSolverBase<LeftRightLU<MatrixType_, OrderingTyp
 
  private:
   typedef Matrix<Scalar, Dynamic, Dynamic, ColMajor> DenseMatrix;
-  typedef supernodal_lu::Supernode<StorageIndex> Supernode;
-  typedef supernodal_lu::RowBlock<StorageIndex> RowBlock;
-  typedef supernodal_lu::UpdateSource<StorageIndex> UpdateSource;
+  typedef dlu::Supernode<StorageIndex> Supernode;
+  typedef dlu::RowBlock<StorageIndex> RowBlock;
+  typedef dlu::UpdateSource<StorageIndex> UpdateSource;
 
   // Views into the contiguous panel storage (PaStiX coeftab/ucoeftab with
   // stride). Each supernode's L panel is (width + offDiag) x width column-major:
@@ -1015,7 +1015,7 @@ class LeftRightLU : public SparseSolverBase<LeftRightLU<MatrixType_, OrderingTyp
     m_maxFactorNonzeros = 0;  // fail-fast fill guard off by default
     m_equilibrate = true;
     m_btfEnabled = true;
-    m_matchingMethod = supernodal_lu::MatchingMethod::Transversal;
+    m_matchingMethod = dlu::MatchingMethod::Transversal;
     m_pivoting = left_right_lu::Pivoting::Complete;
     m_intraParallel = true;
     m_matchingIsPerfect = true;
@@ -1070,13 +1070,13 @@ class LeftRightLU : public SparseSolverBase<LeftRightLU<MatrixType_, OrderingTyp
                          const std::vector<StorageIndex>& blockPtr);
   // The rest of the symbolic pipeline -- elimination tree, postorder, supernode
   // partition, block structure, update lists, scheduling levels -- depends on the
-  // pattern alone and lives in SupernodalLUSymbolic.h, shared with this project's
+  // pattern alone and lives in DirectLUSymbolic.h, shared with this project's
   // other supernodal solvers. Only the steps that read THIS solver's matrix,
   // numbering and BTF block structure are members.
 
   // The amalgamation/splitting knobs, packaged for the shared partition pass.
-  supernodal_lu::symbolic::PartitionOptions partitionOptions() const {
-    supernodal_lu::symbolic::PartitionOptions options;
+  dlu::symbolic::PartitionOptions partitionOptions() const {
+    dlu::symbolic::PartitionOptions options;
     options.relaxedSize = m_relaxedSize;
     options.maxZeroRows = m_maxAmalgamationZeroRows;
     options.fillFraction = m_amalgamationFillFraction;
@@ -1436,7 +1436,7 @@ class LeftRightLU : public SparseSolverBase<LeftRightLU<MatrixType_, OrderingTyp
   Index m_maxFactorNonzeros;  // fail-fast fill guard (0 = off)
   bool m_equilibrate;
   bool m_btfEnabled;
-  supernodal_lu::MatchingMethod m_matchingMethod;
+  dlu::MatchingMethod m_matchingMethod;
   // MC64's dual scaling (original numbering), empty unless MC64 ran.
   std::vector<RealScalar> m_mc64RowScale, m_mc64ColScale;
   left_right_lu::Pivoting m_pivoting;
@@ -1712,19 +1712,19 @@ void LeftRightLU<MatrixType, OrderingType, Executor>::analyzePattern(const Matri
   m_matchingIsPerfect = true;
   m_mc64RowScale.clear();
   m_mc64ColScale.clear();
-  if (m_matchingMethod == supernodal_lu::MatchingMethod::MC64 && n > 0) {
+  if (m_matchingMethod == dlu::MatchingMethod::MC64 && n > 0) {
     m_matchingIsPerfect =
-        supernodal_lu::mc64Matching(matrix, m_matchRow, m_mc64RowScale, m_mc64ColScale);
-  } else if (m_matchingMethod == supernodal_lu::MatchingMethod::Transversal && n > 0) {
-    m_matchingIsPerfect = supernodal_lu::maximumWeightMatching(matrix, m_matchRow);
+        dlu::mc64Matching(matrix, m_matchRow, m_mc64RowScale, m_mc64ColScale);
+  } else if (m_matchingMethod == dlu::MatchingMethod::Transversal && n > 0) {
+    m_matchingIsPerfect = dlu::maximumWeightMatching(matrix, m_matchRow);
   } else {
     for (StorageIndex i = 0; i < n; ++i) m_matchRow[i] = i;
   }
   for (StorageIndex j = 0; j < n; ++j) m_matchRowInv[m_matchRow[j]] = j;
-  m_matchSign = supernodal_lu::permutationSign(m_matchRow);
+  m_matchSign = dlu::permutationSign(m_matchRow);
 
   MatrixType matched;
-  if (m_matchingMethod != supernodal_lu::MatchingMethod::None) {
+  if (m_matchingMethod != dlu::MatchingMethod::None) {
     std::vector<Triplet<Scalar, StorageIndex>> trips;
     trips.reserve(static_cast<std::size_t>(matrix.nonZeros()));
     for (StorageIndex j = 0; j < n; ++j)
@@ -1735,7 +1735,7 @@ void LeftRightLU<MatrixType, OrderingType, Executor>::analyzePattern(const Matri
     matched.makeCompressed();
   }
   const MatrixType& B =
-      m_matchingMethod != supernodal_lu::MatchingMethod::None ? matched : matrix;
+      m_matchingMethod != dlu::MatchingMethod::None ? matched : matrix;
 
   // 0.5) BLOCK TRIANGULAR FORM. The matching above is phase 1 of the
   //    Dulmage-Mendelsohn decomposition; this is phase 2 (strongly connected
@@ -1750,7 +1750,7 @@ void LeftRightLU<MatrixType, OrderingType, Executor>::analyzePattern(const Matri
   std::vector<StorageIndex> blockOfB;  // B's numbering -> block id; empty = one block
   StorageIndex nblocks = 1;
   const bool btfWanted =
-      m_btfEnabled && n > 0 && m_matchingMethod != supernodal_lu::MatchingMethod::None;
+      m_btfEnabled && n > 0 && m_matchingMethod != dlu::MatchingMethod::None;
   if (btfWanted) nblocks = left_right_lu::blockTriangularOrder(B, btfPosition, m_btfBlockPtr);
   const bool btf = btfWanted && nblocks > 1;
   if (!btf) {
@@ -1779,14 +1779,14 @@ void LeftRightLU<MatrixType, OrderingType, Executor>::analyzePattern(const Matri
           blockOfPosition[static_cast<std::size_t>(btfPosition[static_cast<std::size_t>(j)])];
   } else {
     PermutationType orderingPerm;
-    supernodal_lu::orderCompressed(m_orderingFunctor, B, orderingPerm);
+    dlu::orderCompressed(m_orderingFunctor, B, orderingPerm);
     readOrdering(orderingPerm, n, m_toInternal);
   }
 
   // 2) elimination tree of the ordered, symmetrized (B + B^T) pattern. The
   //    pattern itself is numbering-independent, so it is built once here and
   //    only relabelled below.
-  namespace symbolic = supernodal_lu::symbolic;
+  namespace symbolic = dlu::symbolic;
   buildSymmetrizedPattern(B, blockOfB);
   std::vector<std::vector<StorageIndex>> adjacency;
   relabelAdjacency(adjacency);
@@ -1929,9 +1929,9 @@ void LeftRightLU<MatrixType, OrderingType, Executor>::applyUpdate(StorageIndex s
       const StorageIndex targetColStart = colBlock.firstRow - targetFirstColumn;
       const auto facingUpper = srcUpper.block(0, colBlock.panelOffset, wSrc, columnCount);
       if (facingRows)
-        supernodal_lu::subtractProduct(targetDiag.block(destRow, targetColStart, rowCount, columnCount), lower, facingUpper);
+        dlu::subtractProduct(targetDiag.block(destRow, targetColStart, rowCount, columnCount), lower, facingUpper);
       else
-        supernodal_lu::subtractProduct(targetLower.block(destRow, targetColStart, rowCount, columnCount), lower, facingUpper);
+        dlu::subtractProduct(targetLower.block(destRow, targetColStart, rowCount, columnCount), lower, facingUpper);
     }
   }
 
@@ -1945,7 +1945,7 @@ void LeftRightLU<MatrixType, OrderingType, Executor>::applyUpdate(StorageIndex s
       const StorageIndex columnCount = colBlock.height();
       const StorageIndex targetColStart = colBlock.firstRow - targetFirstColumn;
       const auto facingLower = srcLower.block(colBlock.panelOffset, 0, columnCount, wSrc);
-      supernodal_lu::subtractProduct(targetUpper.block(targetColStart, destCol, columnCount, rowCount), facingLower, upper);
+      dlu::subtractProduct(targetUpper.block(targetColStart, destCol, columnCount, rowCount), facingLower, upper);
     }
   }
 }
@@ -1976,7 +1976,7 @@ void LeftRightLU<MatrixType, OrderingType, Executor>::applyAllUpdatesChunked(Sto
       const StorageIndex destRow = rowBlock.firstRow - targetFirstColumn;
       for (StorageIndex cb = u.facingRowBlock; cb < lastFacing; ++cb) {
         const RowBlock& colBlock = m_rowBlocks[cb];
-        supernodal_lu::subtractProduct(
+        dlu::subtractProduct(
             targetDiag.block(destRow, colBlock.firstRow - targetFirstColumn, rowBlock.height(), colBlock.height()),
             srcLower.block(rowBlock.panelOffset, 0, rowBlock.height(), wSrc),
             srcUpper.block(0, colBlock.panelOffset, wSrc, colBlock.height()));
@@ -2007,7 +2007,7 @@ void LeftRightLU<MatrixType, OrderingType, Executor>::applyAllUpdatesChunked(Sto
         if (a >= b) continue;
         for (StorageIndex cb = u.facingRowBlock; cb < lastFacing; ++cb) {
           const RowBlock& colBlock = m_rowBlocks[cb];
-          supernodal_lu::subtractProduct(targetLower.block(a, colBlock.firstRow - targetFirstColumn, b - a, colBlock.height()),
+          dlu::subtractProduct(targetLower.block(a, colBlock.firstRow - targetFirstColumn, b - a, colBlock.height()),
                                          srcLower.block(rowBlock.panelOffset + (a - destRow), 0, b - a, wSrc),
                                          srcUpper.block(0, colBlock.panelOffset, wSrc, colBlock.height()));
         }
@@ -2036,7 +2036,7 @@ void LeftRightLU<MatrixType, OrderingType, Executor>::applyAllUpdatesChunked(Sto
         if (a >= b) continue;
         for (StorageIndex cb = u.facingRowBlock; cb < lastFacing; ++cb) {
           const RowBlock& colBlock = m_rowBlocks[cb];
-          supernodal_lu::subtractProduct(targetUpper.block(colBlock.firstRow - targetFirstColumn, a, colBlock.height(), b - a),
+          dlu::subtractProduct(targetUpper.block(colBlock.firstRow - targetFirstColumn, a, colBlock.height(), b - a),
                                          srcLower.block(colBlock.panelOffset, 0, colBlock.height(), wSrc),
                                          srcUpper.block(0, rowBlock.panelOffset + (a - destCol), wSrc, b - a));
         }
@@ -2244,11 +2244,11 @@ void LeftRightLU<MatrixType, OrderingType, Executor>::factorizeSupernode(Storage
     const Index offDiag = static_cast<Index>(m_supernodes[s].offDiagonalRowCount);
     auto lowerSolve = [&](Index start, Index len) {
       auto chunk = lower.middleRows(start, len);
-      supernodal_lu::triangularSolveInPlace<OnTheRight>(diag.template triangularView<Upper>(), chunk);
+      dlu::triangularSolveInPlace<OnTheRight>(diag.template triangularView<Upper>(), chunk);
     };
     auto upperSolve = [&](Index start, Index len) {
       auto chunk = upper.middleCols(start, len);
-      supernodal_lu::triangularSolveInPlace(diag.template triangularView<UnitLower>(), chunk);
+      dlu::triangularSolveInPlace(diag.template triangularView<UnitLower>(), chunk);
     };
     if (intraParallel) {
       parallelChunks(offDiag, intraChunkRows(offDiag), lowerSolve);

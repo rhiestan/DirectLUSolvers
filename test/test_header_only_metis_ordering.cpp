@@ -47,7 +47,7 @@
 #include "HeaderOnlyMetis.h"
 #include "LeftRightLU.h"
 #include "SupernodalLU.h"
-#include "SupernodalLUExecutor.h"
+#include "DirectLUExecutor.h"
 #include "testing/Check.h"
 #include "testing/TestMatrices.h"
 
@@ -250,7 +250,7 @@ void checkShape(const std::string& name, const Graph& g) {
                                                 serial);
   checkTrue(isPermutation(pperm) && isPermutation(piperm), name + ": parallel path returns permutations");
   std::vector<int> tperm(static_cast<std::size_t>(n)), tiperm(static_cast<std::size_t>(n));
-  const Eigen::supernodal_lu::StdThreadExecutor threads(3);
+  const Eigen::dlu::StdThreadExecutor threads(3);
   header_only_metis::nodeNDParallel<int, float>(n, xadj.data(), adjncy.data(), nullptr, tperm.data(), tiperm.data(),
                                                 threads);
   checkTrue(tperm == pperm && tiperm == piperm, name + ": parallel path thread-invariant");

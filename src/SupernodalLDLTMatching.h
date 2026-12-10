@@ -59,7 +59,7 @@
 
 #include <vector>
 
-#include "SupernodalLUMatching.h"
+#include "DirectLUMatching.h"
 
 namespace Eigen {
 namespace supernodal_ldlt {
@@ -87,7 +87,7 @@ Index symmetricMatchingPairs(const MatrixType& full,
   if (n == 0) return 0;
 
   std::vector<StorageIndex> match;
-  supernodal_lu::maximumWeightMatching(full, match);
+  dlu::maximumWeightMatching(full, match);
 
   // Walk each cycle of sigma once. `seen` is what keeps a cycle from being
   // entered twice and, with it, a vertex from being paired twice.

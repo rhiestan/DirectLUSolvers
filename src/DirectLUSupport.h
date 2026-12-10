@@ -8,8 +8,8 @@
 // This Source Code Form is licensed under the Mozilla Public License v.2.0,
 // matching the surrounding Eigen code it integrates with.
 
-#ifndef SUPERNODAL_LU_SUPPORT_H
-#define SUPERNODAL_LU_SUPPORT_H
+#ifndef DIRECT_LU_SUPPORT_H
+#define DIRECT_LU_SUPPORT_H
 
 #include <Eigen/SparseCore>
 
@@ -17,7 +17,7 @@
 #include <vector>
 
 namespace Eigen {
-namespace supernodal_lu {
+namespace dlu {
 
 // Dense products in the factorization kernels. Eigen's GEMM packs its operands
 // and blocks for SIMD registers, which pays off for float and double but is
@@ -148,7 +148,7 @@ void orderCompressed(OrderingType& ordering, const MatrixType& matrix, Permutati
   ordering(compressed, perm);
 }
 
-}  // namespace supernodal_lu
+}  // namespace dlu
 }  // namespace Eigen
 
-#endif  // SUPERNODAL_LU_SUPPORT_H
+#endif  // DIRECT_LU_SUPPORT_H

@@ -31,7 +31,7 @@
 #include <vector>
 
 #include "HeaderOnlyMetis.h"
-#include "SupernodalLUExecutor.h"
+#include "DirectLUExecutor.h"
 #include "testing/Check.h"
 #include "testing/MetisGraph.h"
 #include "testing/TestMatrices.h"
@@ -67,7 +67,7 @@ std::vector<int> orderWith(const lu_testing::SymmetrizedGraph<int>& g, int threa
     header_only_metis::nodeNDParallel<int, float>(n, xadj.data(), adjncy.data(), nullptr, perm.data(),
                                                   iperm.data(), exec);
   } else {
-    const Eigen::supernodal_lu::StdThreadExecutor exec(static_cast<unsigned>(threads));
+    const Eigen::dlu::StdThreadExecutor exec(static_cast<unsigned>(threads));
     header_only_metis::nodeNDParallel<int, float>(n, xadj.data(), adjncy.data(), nullptr, perm.data(),
                                                   iperm.data(), exec);
   }
@@ -94,7 +94,7 @@ void checkThreadInvariance() {
 
     // Includes the real hardware width: that is the configuration users
     // actually run, and the one most likely to expose a race.
-    const int hw = Eigen::supernodal_lu::StdThreadExecutor().concurrency();
+    const int hw = Eigen::dlu::StdThreadExecutor().concurrency();
     for (int threads : {2, 4, 8, hw}) {
       const std::vector<int> parallel = orderWith(g, threads);
       checkTrue(parallel == serial,
@@ -106,7 +106,7 @@ void checkThreadInvariance() {
 }  // namespace
 
 int main() {
-  note("hardware concurrency: " + std::to_string(Eigen::supernodal_lu::StdThreadExecutor().concurrency()));
+  note("hardware concurrency: " + std::to_string(Eigen::dlu::StdThreadExecutor().concurrency()));
   checkThreadInvariance();
   return lu_testing::summarize("test_header_only_metis_parallel");
 }

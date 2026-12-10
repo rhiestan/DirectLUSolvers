@@ -718,7 +718,7 @@ void testParallelAgreement() {
   Eigen::SupernodalLDLT<SparseMatrix<double>> serial;
   serial.compute(Lo);
   Eigen::SupernodalLDLT<SparseMatrix<double>, Eigen::Lower, Eigen::AMDOrdering<int>,
-                        Eigen::supernodal_lu::StdThreadExecutor>
+                        Eigen::dlu::StdThreadExecutor>
       parallel;
   parallel.compute(Lo);
   if (serial.info() != Eigen::Success || parallel.info() != Eigen::Success) {
@@ -1065,7 +1065,7 @@ void testFactorAccessors() {
 void testIntraSupernodeParallelism() {
   std::printf("\n-- intra-supernode parallelism --\n");
   typedef Eigen::SupernodalLDLT<SparseMatrix<double>, Eigen::Lower, Eigen::AMDOrdering<int>,
-                                Eigen::supernodal_lu::StdThreadExecutor>
+                                Eigen::dlu::StdThreadExecutor>
       ThreadedLDLT;
   {
     ThreadedLDLT probe;

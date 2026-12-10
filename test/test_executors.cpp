@@ -42,10 +42,10 @@
 #include "testing/TestMatrices.h"
 
 #ifdef DLU_HAVE_OPENMP
-#include "SupernodalLUExecutorOpenMP.h"
+#include "DirectLUExecutorOpenMP.h"
 #endif
 #ifdef DLU_HAVE_TBB
-#include "SupernodalLUExecutorTBB.h"
+#include "DirectLUExecutorTBB.h"
 #endif
 
 using Eigen::MatrixXd;
@@ -54,7 +54,7 @@ using Eigen::VectorXd;
 using lu_testing::check;
 using lu_testing::checkTrue;
 
-namespace slu = Eigen::supernodal_lu;
+namespace slu = Eigen::dlu;
 
 namespace {
 
@@ -200,9 +200,9 @@ int main() {
   std::printf("StdThreadExecutor:\n");
   exerciseBackend<slu::StdThreadExecutor>("StdThread(default)", ref, [](auto&) {});
   for (int t : {2, 8})
-    exerciseBackend<Eigen::supernodal_lu::PooledExecutor>(
+    exerciseBackend<Eigen::dlu::PooledExecutor>(
         "Pooled/StdThread(" + std::to_string(t) + ")", ref,
-        [t](auto& s) { s.executor() = Eigen::supernodal_lu::PooledExecutor(t); });
+        [t](auto& s) { s.executor() = Eigen::dlu::PooledExecutor(t); });
 
 #ifdef DLU_HAVE_OPENMP
   std::printf("OpenMPExecutor:\n");

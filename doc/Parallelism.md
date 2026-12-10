@@ -35,7 +35,7 @@ structural reasons — half the flops sit against the same fixed dispatch costs,
 panel per supernode to chunk rather than two — so its ~1.95x serial advantage narrows as lanes
 are added and can disappear past roughly 16 lanes.
 
-The `Executor` concept (`SupernodalLUExecutor.h`) is two methods:
+The `Executor` concept (`DirectLUExecutor.h`) is two methods:
 
 ```cpp
 template <class F> void parallelFor(Index begin, Index end, F&& f) const;  // run f(i) for every i in [begin,end)
@@ -46,17 +46,17 @@ Four backends are provided:
 
 | Executor | Header | Dependency | Notes |
 |---|---|---|---|
-| `supernodal_lu::SerialExecutor` | `SupernodalLU.h` (bundled) | none | Default. No threading. |
-| `supernodal_lu::StdThreadExecutor` | `SupernodalLUExecutor.h` (bundled) | `<thread>` | Persistent `std::thread` pool, fork-join, dynamic work-stealing. Thread count fixed at construction (default `hardware_concurrency()`); the instance is non-copyable **and** non-movable, so it cannot be reconfigured via `solver.executor() = ...` — use `PooledExecutor` when you need that. |
-| `supernodal_lu::PooledExecutor` | `SupernodalLUExecutor.h` (bundled) | `<thread>` | The same pool held through a `shared_ptr`, which makes it copyable and assignable: `solver.executor() = PooledExecutor(8)` works, and copies share one pool rather than spawning a second. Default-constructs to a single thread (spawns nothing). Use this for a runtime-chosen thread count. |
-| `supernodal_lu::OpenMPExecutor` | `SupernodalLUExecutorOpenMP.h` | OpenMP runtime | See [below](#openmpexecutor). |
-| `supernodal_lu::TBBExecutor` | `SupernodalLUExecutorTBB.h` | oneAPI TBB | See [below](#tbbexecutor). |
+| `dlu::SerialExecutor` | `SupernodalLU.h` (bundled) | none | Default. No threading. |
+| `dlu::StdThreadExecutor` | `DirectLUExecutor.h` (bundled) | `<thread>` | Persistent `std::thread` pool, fork-join, dynamic work-stealing. Thread count fixed at construction (default `hardware_concurrency()`); the instance is non-copyable **and** non-movable, so it cannot be reconfigured via `solver.executor() = ...` — use `PooledExecutor` when you need that. |
+| `dlu::PooledExecutor` | `DirectLUExecutor.h` (bundled) | `<thread>` | The same pool held through a `shared_ptr`, which makes it copyable and assignable: `solver.executor() = PooledExecutor(8)` works, and copies share one pool rather than spawning a second. Default-constructs to a single thread (spawns nothing). Use this for a runtime-chosen thread count. |
+| `dlu::OpenMPExecutor` | `DirectLUExecutorOpenMP.h` | OpenMP runtime | See [below](#openmpexecutor). |
+| `dlu::TBBExecutor` | `DirectLUExecutorTBB.h` | oneAPI TBB | See [below](#tbbexecutor). |
 
 ```cpp
-#include <SupernodalLUExecutor.h>   // pulled in transitively by SupernodalLU.h too
+#include <DirectLUExecutor.h>   // pulled in transitively by SupernodalLU.h too
 
 Eigen::SupernodalLU<Eigen::SparseMatrix<double>, Eigen::AMDOrdering<int>,
-                    Eigen::supernodal_lu::StdThreadExecutor> solver;   // default-constructs an N-thread pool
+                    Eigen::dlu::StdThreadExecutor> solver;   // default-constructs an N-thread pool
 solver.compute(A);
 ```
 
@@ -68,14 +68,14 @@ checked rather than asserted; see [Testing the executor backends](Testing.md#tes
 ## `OpenMPExecutor`
 
 ```cpp
-#include <SupernodalLUExecutorOpenMP.h>
+#include <DirectLUExecutorOpenMP.h>
 
 Eigen::SupernodalLU<Eigen::SparseMatrix<double>, Eigen::AMDOrdering<int>,
-                    Eigen::supernodal_lu::OpenMPExecutor> solver;
+                    Eigen::dlu::OpenMPExecutor> solver;
 solver.compute(A);
 ```
 
-Full implementation (`src/SupernodalLUExecutorOpenMP.h`):
+Full implementation (`src/DirectLUExecutorOpenMP.h`):
 
 ```cpp
 class OpenMPExecutor {
@@ -133,14 +133,14 @@ on a 14400-row 2D Laplacian with 32 threads.
 ## `TBBExecutor`
 
 ```cpp
-#include <SupernodalLUExecutorTBB.h>
+#include <DirectLUExecutorTBB.h>
 
 Eigen::SupernodalLU<Eigen::SparseMatrix<double>, Eigen::AMDOrdering<int>,
-                    Eigen::supernodal_lu::TBBExecutor> solver;
+                    Eigen::dlu::TBBExecutor> solver;
 solver.compute(A);
 ```
 
-Full implementation (`src/SupernodalLUExecutorTBB.h`):
+Full implementation (`src/DirectLUExecutorTBB.h`):
 
 ```cpp
 class TBBExecutor {

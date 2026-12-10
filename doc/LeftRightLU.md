@@ -9,7 +9,7 @@ as `SupernodalLU`, but built on the algorithmic design of **PARDISO** (see
 and solve pipeline verbatim** — matching, ordering, elimination tree, supernode detection
 with amalgamation/splitting, block symbolic factorization, Ruiz equilibration, and the
 block triangular solve with iterative/Krylov refinement (it shares the same
-`SupernodalLUSupport.h` / `SupernodalLUMatching.h` / `SupernodalLUExecutor.h` headers) — and
+`DirectLUSupport.h` / `DirectLUMatching.h` / `DirectLUExecutor.h` headers) — and
 replaces only the **numeric core** with PARDISO's two distinctive ideas.
 
 ```cpp

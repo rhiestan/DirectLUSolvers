@@ -149,9 +149,9 @@
 #include <string>
 #include <vector>
 
-#include "SupernodalLUSupport.h"
-#include "SupernodalLUSymbolic.h"
-#include "SupernodalLUExecutor.h"
+#include "DirectLUSupport.h"
+#include "DirectLUSymbolic.h"
+#include "DirectLUExecutor.h"
 #include "LeftRightLUConditionEstimate.h"
 #include "LeftRightLUExtendedResidual.h"
 
@@ -305,10 +305,10 @@ bool orthonormalizeColumns(DenseMatrix& X) {
  * \tparam MatrixType_ A column-major Eigen::SparseMatrix<Scalar, ColMajor, StorageIndex>.
  *                     Real or complex; any shape (m > n, m == n or m < n).
  * \tparam Executor_   A parallel-execution backend (default SerialExecutor); see
- *                     SupernodalLUExecutor.h. Fronts in the same elimination-tree
+ *                     DirectLUExecutor.h. Fronts in the same elimination-tree
  *                     level are factored concurrently.
  */
-template <typename MatrixType_, typename Executor_ = supernodal_lu::SerialExecutor>
+template <typename MatrixType_, typename Executor_ = dlu::SerialExecutor>
 class MultifrontalQR : public SparseSolverBase<MultifrontalQR<MatrixType_, Executor_>> {
  protected:
   typedef SparseSolverBase<MultifrontalQR<MatrixType_, Executor_>> Base;
@@ -860,7 +860,7 @@ class MultifrontalQR : public SparseSolverBase<MultifrontalQR<MatrixType_, Execu
   // 1 = available (or not needed), 2 = its rank differs, so answers stay
   // row-weighted.
   typedef typename std::conditional<std::is_copy_constructible<Executor>::value, Executor,
-                                    supernodal_lu::SerialExecutor>::type FallbackExecutor;
+                                    dlu::SerialExecutor>::type FallbackExecutor;
   typedef MultifrontalQR<MatrixType, FallbackExecutor> UnweightedSolver;
   mutable std::shared_ptr<UnweightedSolver> m_unweighted;
   mutable int m_unweightedState = 0;
@@ -1018,7 +1018,7 @@ void MultifrontalQR<MatrixType, Executor>::orderColumns(const MatrixType& A, con
 template <typename MatrixType, typename Executor>
 void MultifrontalQR<MatrixType, Executor>::buildSymbolic(const MatrixType& A, multifrontal_qr::Ordering ordering,
                                                          Symbolic& sym) const {
-  namespace symbolic = supernodal_lu::symbolic;
+  namespace symbolic = dlu::symbolic;
   const Index m = A.rows(), n = A.cols();
   sym = Symbolic();
   sym.ordering = ordering;
@@ -1125,7 +1125,7 @@ void MultifrontalQR<MatrixType, Executor>::buildSymbolic(const MatrixType& A, mu
     opts.zeroRuleSmall = 0;
     opts.zeroFraction[0] = opts.zeroFraction[1] = opts.zeroFraction[2] = -1.0;
   }
-  std::vector<supernodal_lu::Supernode<StorageIndex>> supernodes;
+  std::vector<dlu::Supernode<StorageIndex>> supernodes;
   std::vector<StorageIndex> supernodeOfColumn;
   std::vector<std::vector<StorageIndex>> offRows;
   if (n > 0) symbolic::computeSupernodePartition(StorageIndex(n), adjacency, finalParent, opts, supernodes, supernodeOfColumn, offRows);
@@ -1136,10 +1136,10 @@ void MultifrontalQR<MatrixType, Executor>::buildSymbolic(const MatrixType& A, mu
   // straddling columns as off columns -- a superset of its true structure).
   if (d > 0) {
     const StorageIndex cut = StorageIndex(n - d);
-    std::vector<supernodal_lu::Supernode<StorageIndex>> sn2;
+    std::vector<dlu::Supernode<StorageIndex>> sn2;
     std::vector<std::vector<StorageIndex>> off2;
     for (std::size_t s = 0; s < supernodes.size(); ++s) {
-      supernodal_lu::Supernode<StorageIndex> sn = supernodes[s];
+      dlu::Supernode<StorageIndex> sn = supernodes[s];
       if (sn.lastColumn < cut) {
         sn2.push_back(sn);
         off2.push_back(std::move(offRows[s]));
@@ -1152,7 +1152,7 @@ void MultifrontalQR<MatrixType, Executor>::buildSymbolic(const MatrixType& A, mu
         off2.push_back(std::move(off));
       }
     }
-    supernodal_lu::Supernode<StorageIndex> def;
+    dlu::Supernode<StorageIndex> def;
     def.firstColumn = cut;
     def.lastColumn = StorageIndex(n - 1);
     sn2.push_back(def);
@@ -1918,7 +1918,7 @@ void MultifrontalQR<MatrixType, Executor>::processFront(Index f, bool intraParal
           }
         };
         if
-          constexpr(supernodal_lu::UseGemm<Scalar>::value) {
+          constexpr(dlu::UseGemm<Scalar>::value) {
             // Apply H_p ... H_1 = (I - V T V^H)^H with T built from the
             // conjugated coefficients (Eigen's backward block reflector).
             V.setZero(rowsP, p);
@@ -1936,9 +1936,9 @@ void MultifrontalQR<MatrixType, Executor>::processFront(Index f, bool intraParal
               const Index width = (std::min)(chunk, fn - c0);
               auto block = F.block(k0, c0, rowsP, width);
               DenseMatrix tmp(p, width);
-              supernodal_lu::assignProduct(tmp, V.adjoint(), block);
+              dlu::assignProduct(tmp, V.adjoint(), block);
               tmp = (T.template triangularView<Upper>().adjoint() * tmp).eval();
-              supernodal_lu::subtractProduct(block, V, tmp);
+              dlu::subtractProduct(block, V, tmp);
             });
           }
         else {

@@ -111,7 +111,7 @@ solver.factorize(A2);
 ```cpp
 template <typename MatrixType_,
           typename OrderingType_ = AMDOrdering<typename MatrixType_::StorageIndex>,
-          typename Executor_ = supernodal_lu::SerialExecutor>
+          typename Executor_ = dlu::SerialExecutor>
 class SupernodalLU;
 ```
 
@@ -146,7 +146,7 @@ class SupernodalLU;
     factorization dominates. See the header's comment for the exact seed/size policy.
 - **`Executor_`** — the parallel-execution backend driving the numeric factorization's
   elimination-tree-level and intra-supernode parallelism (see
-  [Parallelism](Parallelism.md)). Default `supernodal_lu::SerialExecutor` (no threading at all).
+  [Parallelism](Parallelism.md)). Default `dlu::SerialExecutor` (no threading at all).
 
 ## Full option reference
 
@@ -170,8 +170,8 @@ operation they describe has run at least once.
 
 ### Refinement (recovers the accuracy lost to static pivoting)
 
-- **`setRefinementMethod(supernodal_lu::Refinement method)`** — one of
-  `Eigen::supernodal_lu::Refinement::{None, IterativeRefinement, BiCGStab}`. `None` returns the
+- **`setRefinementMethod(dlu::Refinement method)`** — one of
+  `Eigen::dlu::Refinement::{None, IterativeRefinement, BiCGStab}`. `None` returns the
   raw factor solve. `IterativeRefinement` is stationary refinement `x += M⁻¹(b - Ax)`.
   `BiCGStab` (**default**) is a Krylov method preconditioned by the LU factors — strictly more
   robust than stationary refinement (which can stall or diverge when many pivots were bumped)
@@ -226,7 +226,7 @@ operation they describe has run at least once.
   > **`setMatchingMethod(MatchingMethod::MC64)` fixes all of them properly** —
   > see below.
 
-- **`setMatchingMethod(supernodal_lu::MatchingMethod m)`** — `None`,
+- **`setMatchingMethod(dlu::MatchingMethod m)`** — `None`,
   `Transversal` (default), or `MC64`.
 
   `MC64` is the exact **maximum-product assignment** (Duff & Koster), solved as a
@@ -260,7 +260,7 @@ operation they describe has run at least once.
   matrices there is no measured reason not to enable it.
 
   ```cpp
-  solver.setMatchingMethod(Eigen::supernodal_lu::MatchingMethod::MC64);
+  solver.setMatchingMethod(Eigen::dlu::MatchingMethod::MC64);
   ```
 
   `setMatching(true|false)` is an alias for `Transversal`/`None`.
@@ -305,7 +305,7 @@ operation they describe has run at least once.
 
 - **`Executor& executor()`** / **`const Executor& executor() const`** — access the configured
   backend, e.g. to change a stateful executor's thread count:
-  `solver.executor() = supernodal_lu::OpenMPExecutor(8);`. See [Parallelism](Parallelism.md).
+  `solver.executor() = dlu::OpenMPExecutor(8);`. See [Parallelism](Parallelism.md).
 - **`setIntraSupernodeParallelism(bool on)`** (default **on**) — elimination-tree levels with
   fewer supernodes than worker threads (typically the few huge separator supernodes near the
   root, which otherwise serialize) run their supernodes one at a time but parallelize *inside*
@@ -473,7 +473,7 @@ Eigen::SupernodalLU<Eigen::SparseMatrix<double>> solver;
 // enough on its own. Shown explicitly for matrices that still misbehave:
 solver.setMatching(true);
 solver.setDiagonalPivoting(true);
-solver.setRefinementMethod(Eigen::supernodal_lu::Refinement::BiCGStab);
+solver.setRefinementMethod(Eigen::dlu::Refinement::BiCGStab);
 solver.compute(A);
 if (!solver.matchingIsPerfect())
   std::cerr << "warning: matrix is structurally singular\n";
@@ -510,7 +510,7 @@ Eigen::VectorXd x = solver.colsPermutation().transpose() * y;
 #include <SupernodalLU.h>
 
 Eigen::SupernodalLU<Eigen::SparseMatrix<double>, Eigen::AMDOrdering<int>,
-                    Eigen::supernodal_lu::StdThreadExecutor> solver;   // uses hardware_concurrency()
+                    Eigen::dlu::StdThreadExecutor> solver;   // uses hardware_concurrency()
 solver.compute(A);
 std::cout << solver.supernodeCount() << " supernodes, "
           << solver.levelCount() << " levels, widest " << solver.widestLevel()
@@ -520,20 +520,20 @@ std::cout << solver.supernodeCount() << " supernodes, "
 ### 8. Parallel factorization with OpenMP or TBB, with a chosen thread count
 
 ```cpp
-#include <SupernodalLUExecutorOpenMP.h>
+#include <DirectLUExecutorOpenMP.h>
 
 Eigen::SupernodalLU<Eigen::SparseMatrix<double>, Eigen::AMDOrdering<int>,
-                    Eigen::supernodal_lu::OpenMPExecutor> solver;
-solver.executor() = Eigen::supernodal_lu::OpenMPExecutor(8);   // override the OpenMP default
+                    Eigen::dlu::OpenMPExecutor> solver;
+solver.executor() = Eigen::dlu::OpenMPExecutor(8);   // override the OpenMP default
 solver.compute(A);
 ```
 
 ```cpp
-#include <SupernodalLUExecutorTBB.h>
+#include <DirectLUExecutorTBB.h>
 
 Eigen::SupernodalLU<Eigen::SparseMatrix<double>, Eigen::AMDOrdering<int>,
-                    Eigen::supernodal_lu::TBBExecutor> solver;
-solver.executor() = Eigen::supernodal_lu::TBBExecutor(8);
+                    Eigen::dlu::TBBExecutor> solver;
+solver.executor() = Eigen::dlu::TBBExecutor(8);
 solver.compute(A);
 ```
 
@@ -553,7 +553,7 @@ std::cout << "nnz(L) = " << solver.nnzL() << "\n";
 ```
 
 Both can be combined with a parallel executor via the alias's second template parameter:
-`Eigen::SupernodalLUMetis<Eigen::SparseMatrix<double>, Eigen::supernodal_lu::StdThreadExecutor>`.
+`Eigen::SupernodalLUMetis<Eigen::SparseMatrix<double>, Eigen::dlu::StdThreadExecutor>`.
 
 Both of the above link METIS + GKlib. For the same nested-dissection ordering with **nothing to
 link**, use `HeaderOnlyMetisOrdering` — a templated reimplementation of `METIS_NodeND` with the

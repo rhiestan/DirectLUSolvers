@@ -16,7 +16,7 @@ Eigen::VectorXd x = solver.solve(b);
 ```
 
 It shares its entire symbolic analysis with the LU solvers
-(`SupernodalLUSymbolic.h`: elimination tree, postorder, supernode partition with
+(`DirectLUSymbolic.h`: elimination tree, postorder, supernode partition with
 amalgamation, block structure, update lists, scheduling levels) and replaces only the
 numeric core and the solve.
 
@@ -422,7 +422,7 @@ Eigen::MatrixXd X = solver.solve(B);   // B: n x k
 
 Eigen::SupernodalLDLT<Eigen::SparseMatrix<double>, Eigen::Lower,
                       Eigen::AMDOrdering<int>,
-                      Eigen::supernodal_lu::StdThreadExecutor> solver;
+                      Eigen::dlu::StdThreadExecutor> solver;
 solver.compute(Alower);
 ```
 

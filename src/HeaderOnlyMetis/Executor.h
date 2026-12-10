@@ -1,19 +1,19 @@
 // The Executor concept used by the parallel nested-dissection driver, and a
 // serial default so the port keeps its no-dependency property.
 //
-// This deliberately does NOT include SupernodalLUExecutor.h. The whole point of
+// This deliberately does NOT include DirectLUExecutor.h. The whole point of
 // HeaderOnlyMetis is that it needs nothing linked and nothing else included, so
 // the Executor stays a duck-typed template parameter: anything providing
 //
 //     template <class F> void parallelFor(I begin, I end, F&& f) const;  // barrier on return
 //     int concurrency() const;                                          // >= 1
 //
-// works. Eigen::supernodal_lu::SerialExecutor / StdThreadExecutor / OpenMPExecutor
+// works. Eigen::dlu::SerialExecutor / StdThreadExecutor / OpenMPExecutor
 // / TBBExecutor from this project all satisfy it, so
 //
-//     #include <SupernodalLUExecutor.h>
-//     Eigen::supernodal_lu::StdThreadExecutor exec(8);
-//     HeaderOnlyMetisParallelOrdering<int, Eigen::supernodal_lu::StdThreadExecutor> ord(exec);
+//     #include <DirectLUExecutor.h>
+//     Eigen::dlu::StdThreadExecutor exec(8);
+//     HeaderOnlyMetisParallelOrdering<int, Eigen::dlu::StdThreadExecutor> ord(exec);
 //
 // works without this header knowing anything about them.
 //

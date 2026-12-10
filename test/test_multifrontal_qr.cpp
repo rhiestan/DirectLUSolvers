@@ -445,9 +445,9 @@ void testParallelIdentical() {
   Eigen::MultifrontalQR<Eigen::SparseMatrix<double>> s;
   s.setEngine(g_engine);
   s.compute(A);
-  Eigen::MultifrontalQR<Eigen::SparseMatrix<double>, Eigen::supernodal_lu::PooledExecutor> p;
+  Eigen::MultifrontalQR<Eigen::SparseMatrix<double>, Eigen::dlu::PooledExecutor> p;
   p.setEngine(g_engine);
-  p.executor() = Eigen::supernodal_lu::PooledExecutor(4);
+  p.executor() = Eigen::dlu::PooledExecutor(4);
   p.compute(A);
   Eigen::VectorXd xs = s.solve(b), xp = p.solve(b);
   check((xs - xp).norm() == 0.0, "parallel: bit-identical to serial", (xs - xp).norm());
@@ -679,11 +679,11 @@ void testParallelIdenticalWithDeferral() {
   s.setScaling(Eigen::multifrontal_qr::Scaling::None);
   s.setRankTolerance(1e-10);
   s.compute(A);
-  Eigen::MultifrontalQR<Eigen::SparseMatrix<double>, Eigen::supernodal_lu::PooledExecutor> p;
+  Eigen::MultifrontalQR<Eigen::SparseMatrix<double>, Eigen::dlu::PooledExecutor> p;
   p.setEngine(g_engine);
   p.setScaling(Eigen::multifrontal_qr::Scaling::None);
   p.setRankTolerance(1e-10);
-  p.executor() = Eigen::supernodal_lu::PooledExecutor(4);
+  p.executor() = Eigen::dlu::PooledExecutor(4);
   p.compute(A);
   check(s.rank() == A.cols() - 1 && p.rank() == s.rank(), "parallel with deferral: rank n-1 on both", double(p.rank()));
   const Eigen::VectorXd xs = s.solve(b), xp = p.solve(b);
@@ -697,8 +697,8 @@ void testLargeFrontParallel() {
   const Eigen::VectorXd b = Eigen::VectorXd::LinSpaced(A.rows(), -1.0, 1.0);
   Eigen::MultifrontalQR<Eigen::SparseMatrix<double>> s;
   s.compute(A);
-  Eigen::MultifrontalQR<Eigen::SparseMatrix<double>, Eigen::supernodal_lu::PooledExecutor> p;
-  p.executor() = Eigen::supernodal_lu::PooledExecutor(8);
+  Eigen::MultifrontalQR<Eigen::SparseMatrix<double>, Eigen::dlu::PooledExecutor> p;
+  p.executor() = Eigen::dlu::PooledExecutor(8);
   p.compute(A);
   const Eigen::VectorXd xs = s.solve(b), xp = p.solve(b);
   check((xs - xp).norm() == 0.0, "laplacian3d 16^3, 8 lanes: bit-identical to serial", (xs - xp).norm());

@@ -585,7 +585,7 @@ robust_lu::Attempt RobustLU<MatrixType>::runDirect(const MatrixType& matrix, rob
     m_direct->setErrorBounds(true);
     if (m_maxFactorNonzeros > 0) m_direct->setMaxFactorNonzeros(m_maxFactorNonzeros);
     if (s == Strategy::MC64 || s == Strategy::MC64Extended)
-      m_direct->setMatchingMethod(supernodal_lu::MatchingMethod::MC64);
+      m_direct->setMatchingMethod(dlu::MatchingMethod::MC64);
     if (s == Strategy::ExtendedResidual || s == Strategy::MC64Extended) {
       m_direct->setExtendedPrecisionResidual(true);
       m_direct->setRefinementMethod(left_right_lu::Refinement::IterativeRefinement);
