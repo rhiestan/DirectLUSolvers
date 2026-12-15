@@ -174,7 +174,7 @@ cmake --install build --prefix <prefix>
 and, in the consuming project (with `<prefix>` and an installed Eigen on `CMAKE_PREFIX_PATH`):
 
 ```cmake
-find_package(DirectLUSolvers 1.0 CONFIG REQUIRED)
+find_package(DirectLUSolvers 0.1 CONFIG REQUIRED)
 target_link_libraries(app PRIVATE DirectLUSolvers::DirectLUSolvers)
 ```
 

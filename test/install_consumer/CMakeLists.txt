@@ -7,7 +7,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(dlu_install_consumer LANGUAGES CXX)
 
-find_package(DirectLUSolvers 1.0 CONFIG REQUIRED)
+find_package(DirectLUSolvers 0.1 CONFIG REQUIRED)
 
 add_executable(consumer main.cpp)
 target_link_libraries(consumer PRIVATE DirectLUSolvers::DirectLUSolvers)
